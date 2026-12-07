@@ -10,11 +10,23 @@ trait PasswordValidationRules
     /**
      * Get the validation rules used to validate passwords.
      *
+     * The confirmation is validated separately, on `password_confirmation`.
+     *
      * @return array<int, Password|ValidationRule|array<mixed>|string>
      */
     protected function passwordRules(): array
     {
-        return ['required', 'string', Password::default(), 'confirmed'];
+        return ['required', 'string', Password::default()];
+    }
+
+    /**
+     * Get the validation rules used to validate the password confirmation.
+     *
+     * @return array<int, string>
+     */
+    protected function passwordConfirmationRules(): array
+    {
+        return ['required', 'same:password'];
     }
 
     /**

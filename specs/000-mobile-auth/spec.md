@@ -1,7 +1,7 @@
 ---
 id: 000
 title: Mobile app authentication
-status: planned             # draft | approved | planned | in-progress | done | rejected
+status: in-progress             # draft | approved | planned | in-progress | done | rejected
 owner: TBD
 created: 2026-12-07
 updated: 2026-12-07

@@ -5,7 +5,7 @@ The product is a **mobile app** (iOS and Android), backed by an **API-only Larav
 
 | Part | Location | Stack |
 |---|---|---|
-| Backend API | repo root (`app/`, `routes/api.php`, …) | PHP 8.5 (Sail runtime), Laravel 13, Sanctum (token auth), Fortify (actions only, its routes are disabled), PostgreSQL 18 |
+| Backend API | repo root (`app/`, `routes/api.php`, …) | PHP 8.5 (Sail runtime), Laravel 13, Sanctum (token auth, one token per device), PostgreSQL 18 |
 | Mobile app | `mobile/` | Expo (React Native) + TypeScript (strict), expo-router, TanStack Query, expo-secure-store |
 | Specs | `specs/` | Spec-driven workflow (see below) |
 

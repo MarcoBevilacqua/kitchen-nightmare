@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'mobile/**'
+      - 'specs/**'
   pull_request:
+    paths-ignore:
+      - 'mobile/**'
+      - 'specs/**'
 
 permissions:
   contents: read
@@ -25,11 +31,6 @@ jobs:
           php-version: '8.3'
           tools: composer:v2
           coverage: none
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
 
       - name: Setup Application
         run: composer setup

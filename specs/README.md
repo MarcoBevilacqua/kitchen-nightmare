@@ -22,7 +22,7 @@ specs/
 | Specify | `/spec-new "idea"` | spec-analyst | `spec.md` (draft) with open questions |
 | Clarify | (conversation) | spec-analyst | questions resolved, status `approved` by a **human** |
 | Plan | `/spec-plan 001` | laravel-architect + db-designer | `plan.md`, `tasks.md`, status `planned` |
-| Implement | `/spec-implement 001` | test-engineer → livewire-implementer | code + tests, status `in-progress` |
+| Implement | `/spec-implement 001` | test-engineer → api-implementer / mobile-implementer | code + tests, status `in-progress` |
 | Verify | `/spec-verify 001` | spec-reviewer | traceability report, status `done` |
 
 ## Writing good acceptance criteria

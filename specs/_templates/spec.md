@@ -28,7 +28,7 @@ related: []              # other spec ids
 <!-- Invariants, calculations, limits, retention. Domain entities and their key attributes (not columns). -->
 
 ## 6. UX notes
-<!-- Screens and states (empty, loading, error, success). Link sketches. Flux components to prefer. -->
+<!-- Screens and states (empty, loading, error, success). Link sketches. Mobile screens: gestures, camera or permissions involved, offline behaviour. -->
 
 ## 7. Non-functional requirements
 <!-- Performance (e.g. list < 300 ms for 10k rows), security/authorization, auditability, i18n, accessibility. -->

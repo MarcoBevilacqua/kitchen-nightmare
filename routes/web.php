@@ -1,11 +1,7 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-Route::view('/', 'welcome')->name('home');
-
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
-});
-
-require __DIR__.'/settings.php';
+/*
+ * The application is API-only: the mobile app (see mobile/) is the only client.
+ * Web routes are reserved for links opened from emails (e.g. password reset),
+ * which are defined by spec 000-mobile-auth.
+ */

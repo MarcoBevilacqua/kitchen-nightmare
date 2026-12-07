@@ -22,17 +22,21 @@ status: draft            # draft | approved
 - Policies / gates:
 - Events / jobs / notifications:
 
-## 4. UI layer (Livewire 4 + Flux)
-| Component | Type (page/component) | Route | Responsibilities | ACs |
+## 4. API contract (`/api/v1`)
+| Method | URI | Name | Middleware | Controller@action | Request fields | Response (Resource) | Errors | ACs |
+|---|---|---|---|---|---|---|---|---|
+
+<!-- Resource JSON shapes (one block per Resource). mobile/src/api/types.ts must mirror these. -->
+
+## 5. Mobile app (`mobile/`)
+| Screen (expo-router path) | Hooks / API calls | States (loading/empty/error/success) | Native APIs (camera, files…) | ACs |
 |---|---|---|---|---|
 
-## 5. Routes & authorization
-| Method | URI | Name | Middleware | Component/Controller |
-|---|---|---|---|---|
+- New Expo packages (installed with `npx expo install`), one line each on why:
 
 ## 6. Test strategy
-| AC | Test class::method | Type (feature/unit/livewire) |
-|---|---|---|
+| AC | Test (PHPUnit Class::method or Jest file › name) | Layer (api/mobile) | Type (feature/unit/component) |
+|---|---|---|---|
 
 ## 7. Risks, trade-offs, alternatives considered
 

@@ -1,7 +1,19 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ProfileController;
+use Illuminate\Support\Facades\Route;
+
 /*
- * API routes for the mobile app. Every route is prefixed with /api and returns JSON.
- * Authentication endpoints (token issue/revoke, registration, verification, password
- * reset) are defined by spec 000-mobile-auth; protected routes use auth:sanctum.
+ * API routes for the mobile app. Every route is prefixed with /api/v1 and returns JSON.
  */
+Route::prefix('v1')->name('v1.')->group(function (): void {
+    // Authenticated routes that stay open to unverified users (the Verify email screen needs them).
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/me', [ProfileController::class, 'show'])->name('me.show');
+    });
+
+    // Home of specs 001-003: authenticated and verified users only.
+    Route::middleware(['auth:sanctum', 'verified'])->group(function (): void {
+        //
+    });
+});

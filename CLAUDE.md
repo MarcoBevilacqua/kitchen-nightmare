@@ -12,7 +12,7 @@ The product is a **mobile app** (iOS and Android), backed by an **API-only Larav
 - PostgreSQL 18 runs as service `pgsql` in `compose.yaml`; a `testing` database is created automatically.
 - Backend tests: PHPUnit 12 (`tests/Feature`, `tests/Unit`). Static analysis: Larastan level 7. Style: Pint.
 - Mobile tests: Jest (`jest-expo`) + React Native Testing Library. Lint: `expo lint`. Types: `tsc --noEmit`.
-- There is **no web UI**: no Livewire, Blade pages, Vite or Tailwind. `routes/web.php` only holds links opened from emails.
+- There is **no web UI** and no web routes: no Livewire, Blade pages, Vite or Tailwind. Emails carry 6-digit codes, not links.
 
 ## Running commands (Windows host, everything runs in Docker)
 Never run `php`/`composer` on the host, because they are not installed. Use the app container:

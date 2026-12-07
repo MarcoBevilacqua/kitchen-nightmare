@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\AuthCodePurpose;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -20,10 +23,12 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $remember_token
+ * @property string $terms_version
+ * @property Carbon $terms_accepted_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'terms_version', 'terms_accepted_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -40,7 +45,39 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'terms_accepted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Store the email trimmed and lowercased (second line of defence behind the Form Requests).
+     *
+     * @return Attribute<string, string>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::set(fn (string $value): string => Str::lower(trim($value)));
+    }
+
+    /**
+     * @return HasMany<AuthCode, $this>
+     */
+    public function authCodes(): HasMany
+    {
+        return $this->hasMany(AuthCode::class);
+    }
+
+    /**
+     * The address of a usable email verification code that differs from the current email.
+     */
+    public function pendingEmail(): ?string
+    {
+        $code = $this->authCodes()
+            ->usable()
+            ->where('purpose', AuthCodePurpose::EmailVerification)
+            ->first();
+
+        return $code !== null && $code->email !== $this->email ? $code->email : null;
     }
 
     /**

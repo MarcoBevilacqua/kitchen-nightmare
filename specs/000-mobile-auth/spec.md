@@ -1,7 +1,7 @@
 ---
 id: 000
 title: Mobile app authentication
-status: approved            # draft | approved | planned | in-progress | done | rejected
+status: planned             # draft | approved | planned | in-progress | done | rejected
 owner: TBD
 created: 2026-12-07
 updated: 2026-12-07
@@ -197,3 +197,4 @@ None. Q1–Q24 were clarified with the user on 2026-12-07:
 - 2026-12-07: created (draft)
 - 2026-12-07: Clarified Q1–Q24 with user
 - 2026-12-07: Approved by user.
+- 2026-12-07: Planned (plan.md, tasks.md); plan awaiting user approval, incl. Fortify/2FA/passkeys removal and expo-network.

@@ -5,12 +5,12 @@ status: approved            # draft | approved | planned | in-progress | done | 
 owner: TBD
 created: 2026-12-07
 updated: 2026-12-07
-related: ["001", "002"]  # other spec ids
+related: ["000", "001", "002"]  # other spec ids
 ---
 
 # Learned prices
 
-**Depends on:** 001 (Reference prices): Overrides, Personal reference prices, the Effective reference price (spec 001 R1) and units (spec 001 R4). 002 (Grocery receipt extraction): confirmed, reopened and deleted Receipts, Receipt lines and the Quantity source (spec 002 R2).
+**Depends on:** 000 (Mobile app authentication): Guest, Verified User ("User (authenticated, email verified)") and Account deletion. 001 (Reference prices): Overrides, Personal reference prices, the Effective reference price (spec 001 R1) and units (spec 001 R4). 002 (Grocery receipt extraction): confirmed, reopened and deleted Receipts, Receipt lines and the Quantity source (spec 002 R2).
 
 ## 1. Problem & goal
 Quantity estimates (spec 002) are only as good as the Reference prices behind them (spec 001). A shared catalog price is a national average, and a price the User typed once soon goes out of date. Each confirmed Receipt already holds real purchases with a known quantity and price. This feature uses those purchases to keep each User's own price for an item up to date automatically. Estimates then get more accurate over time without extra work, and the shared list and other Users' prices are never touched.
@@ -19,7 +19,7 @@ The original idea that led to this feature is quoted in spec 002, section 1.
 
 ## 2. Users & roles
 - **User** (authenticated, email verified): their own Overrides and Personal reference prices are updated from the Receipts they confirm. There are no new screens or actions beyond those in specs 001 and 002.
-- **Guest**: no access (see spec 001 AC-1 and spec 002 AC-6).
+- **Guest**: no access (see spec 000 AC-11, spec 001 AC-1 and spec 002 AC-6).
 
 ## 3. User stories
 - **US-1** As a User, I want my own prices to update from the purchases I confirm, so that estimates get more accurate over time without extra work.
@@ -81,3 +81,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 ## 11. Changelog
 - 2026-12-07: created as part of combined spec 001-grocery-receipt-extraction (Q1–Q32 clarified with user)
 - 2026-12-07: Split from combined spec 001-grocery-receipt-extraction; approved by user.
+- 2026-12-07: Wording-only amendment for the mobile client (see spec 000); no behaviour change

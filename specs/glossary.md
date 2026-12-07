@@ -5,7 +5,16 @@ Agents: when a spec introduces a new domain term, add it here in the same change
 
 | Term | Definition | Code name | Notes |
 |---|---|---|---|
-| User | A person with a login to the application | `App\Models\User` / `users` | Provided by the starter kit (Fortify) |
+| User | A person with an account in the application: name, email address (unique, compared ignoring case and surrounding spaces) and password. Either an Unverified User or a Verified User | `App\Models\User` / `users` | Provided by the starter kit (Fortify); account lifecycle in spec 000 |
+| Guest | A person using the mobile app without a valid Session. Has no access to specs 001–003; any such request is refused and the app shows the Login screen | — | Spec 000 |
+| Unverified User | A signed-in User whose email address is not verified yet. Can only use the Verify email screen (enter or resend a code, correct the email, sign out, delete the account) | — | Spec 000 |
+| Verified User | A signed-in User whose email address is verified. The "User (authenticated, email verified)" of specs 001–003 | — | Spec 000 |
+| Session | One signed-in device of one User, started by signing in or registering. Ends on sign-out on that device, 30 days after it was started (fixed, whether used or not), on a password change (other devices) or reset (all devices), or on account deletion. A User can have several | — | Spec 000 |
+| Verification code | A 6-digit code emailed to confirm an email address (at registration or on email change). Valid 15 minutes, single use, 5 wrong attempts | — | Spec 000 |
+| Password reset code | A 6-digit code emailed to set a new password without the old one. Same limits as a Verification code; using it also verifies the email address | — | Spec 000 |
+| Password confirmation | The second entry of a new password, required wherever a new password is set (registration, reset, change). It must match the first | — | Spec 000 |
+| Login screen | The app screen shown to a Guest, with "Sign in", "Create account" and "Forgot password?". What specs 001–003 call "the login page" | — | Spec 000 |
+| Account deletion | The User's permanent, immediate removal of their account and all their own data from specs 001–003, confirmed with their password. Shared Reference prices are not affected | — | Spec 000 |
 | Receipt | An uploaded grocery receipt ("scontrino fiscale") owned by a User. It has a store name, an optional purchase date, a printed total and a status (`processing`, `to review`, `confirmed`, `failed`). A `confirmed` Receipt can be reopened, which sets it back to `to review`. Its original file is kept for 120 days | `Receipt` (proposed) | Spec 002 |
 | Receipt line | A single line read from a Receipt, classified as a Purchased item line, Discount line, Non-item line or Unrecognised line | `ReceiptLine` (proposed) | Spec 002 |
 | Purchased item line | A Receipt line that describes something bought, with a description, quantity, unit and price | — | Spec 002 |

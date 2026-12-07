@@ -5,12 +5,12 @@ status: approved            # draft | approved | planned | in-progress | done | 
 owner: TBD
 created: 2026-12-07
 updated: 2026-12-07
-related: ["001", "003"]  # other spec ids
+related: ["000", "001", "003"]  # other spec ids
 ---
 
 # Grocery receipt extraction
 
-**Depends on:** 001 (Reference prices): Reference prices, Overrides, the Effective reference price (spec 001 R1) and units (spec 001 R4).
+**Depends on:** 000 (Mobile app authentication): Guest, Verified User ("User (authenticated, email verified)"), Unverified User, Session, the Login screen and Account deletion. 001 (Reference prices): Reference prices, Overrides, the Effective reference price (spec 001 R1) and units (spec 001 R4).
 **Used by:** 003 (Learned prices) learns from the Receipts confirmed here.
 
 ## 1. Problem & goal
@@ -45,8 +45,8 @@ The user has confirmed that the formula means **estimated quantity = line price 
 - **AC-3** If the uploaded file is larger than 5 MB, then the system shall reject it with a message stating the 5 MB limit, and shall not create a Receipt.
 - **AC-4** If an uploaded PDF has more than 1 page, then the system shall reject it with a message stating that only single-page PDFs are accepted, and shall not create a Receipt.
 - **AC-5** If the user submits the upload without selecting a file, then the system shall show a "file required" validation message.
-- **AC-6** When a Guest tries to reach any receipt page, the system shall redirect them to the login page.
-- **AC-7** While a User's email address is not verified, the system shall not allow them to upload a receipt.
+- **AC-6** When a Guest tries to reach any receipt screen or feature, the system shall refuse the request as "not signed in" and return no data, and the app shall show the Login screen (spec 000 AC-11).
+- **AC-7** While a User's email address is not verified (an Unverified User, spec 000 AC-23), the system shall not allow them to upload a receipt.
 
 ### Extraction
 - **AC-8** When extraction of a Receipt finishes successfully, the system shall set the Receipt to status `to review` and show one Receipt line for each Purchased item line found. Each line shall show the description as printed, the quantity, the unit, the Quantity source and the line price.
@@ -91,7 +91,7 @@ The user has confirmed that the formula means **estimated quantity = line price 
 ### History
 - **AC-42** When a User opens the receipt list, the system shall show only their own Receipts, each with store name, purchase date (or "date not available"), total, number of items and status. The list shall be sorted newest first by purchase date, using the upload date for Receipts with no purchase date.
 - **AC-43** While a User has no Receipts, the system shall show an empty-state message with an action to upload the first receipt.
-- **AC-44** When a User opens one of their confirmed Receipts, the system shall show its lines, including the Quantity source labels (AC-35), and give access to the original uploaded file for as long as it is kept (AC-46, AC-47). The page shall also offer a "Reopen" action (AC-34).
+- **AC-44** When a User opens one of their confirmed Receipts, the system shall show its lines, including the Quantity source labels (AC-35), and give access to the original uploaded file for as long as it is kept (AC-46, AC-47). The screen shall also offer a "Reopen" action (AC-34).
 - **AC-45** When a User deletes one of their Receipts after confirming the deletion, the system shall remove the Receipt, its lines and its original file (if still kept).
 - **AC-46** When 120 days have passed since a Receipt's original file was uploaded, the system shall delete that file automatically, whatever the Receipt's status, and shall keep the Receipt and its lines unchanged.
 - **AC-47** If a Receipt's original file has been deleted after 120 days, then the system shall show "Original file no longer available (deleted 120 days after upload)" where the file would appear.
@@ -127,13 +127,13 @@ The user has confirmed that the formula means **estimated quantity = line price 
 - R13. Description-to-Reference-price links are remembered per User and per exact printed description.
 
 ## 6. UX notes
-- **Upload screen:** file picker that also lets mobile users take a photo with the camera, with accepted formats and limits shown next to it (JPG, PNG, WebP, HEIC, PDF; max 5 MB; PDF 1 page). The one-time notice about the external service (AC-50) appears before the first upload. After upload, a processing state with a progress indicator.
+- **Upload screen (mobile app):** lets the User take a photo with the phone camera or pick an image or PDF from the phone, with accepted formats and limits shown next to it (JPG, PNG, WebP, HEIC, PDF; max 5 MB; PDF 1 page). The one-time notice about the external service (AC-50) appears before the first upload. After upload, a processing state with a progress indicator.
 - **Review screen:** receipt header (store name, date or "date not available", printed total, computed total, mismatch warning, possible-duplicate warning) and below it an editable list of lines. Each line shows the description, quantity and unit, a Quantity source badge ("estimated" in a distinct colour; "quantity unknown" for unknown), and the price. Unrecognised lines, including STORNO and RESO, are grouped and highlighted. Each line has an action to link it to a Reference price. Primary actions: "Confirm" and "Delete receipt".
-- **Confirmed receipt page:** read-only lines, a "Reopen" action, and the original file or the "no longer available" message.
+- **Confirmed receipt screen:** read-only lines, a "Reopen" action, and the original file or the "no longer available" message.
 - **Receipt list:** newest first, using the upload date when there is no purchase date (AC-42), with a status badge. Empty state per AC-43.
 - **States to design:** empty, processing, failed (with retry, or "add lines by hand" once the file has expired), to review, confirmed, reopened, file expired.
-- Prefer Flux components (file upload, table, badge, modal for delete confirmation, callout for warnings).
-- The UI language follows the app's language. Receipt text is always shown exactly as printed (Italian).
+- Mobile screen patterns: camera and file picker for upload, scrollable lists with text badges, a confirmation dialog before deleting, and inline warning notices.
+- The UI language follows the app's language (Italian only in v1, spec 000 R13). Receipt text is always shown exactly as printed (Italian).
 
 ## 7. Non-functional requirements
 - **Performance:** for a single-page receipt photo, extraction should finish within 30 seconds in 95% of cases. The user is never blocked on a frozen screen while it runs.
@@ -169,7 +169,7 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 | AC-3 | AC-3 | |
 | AC-4 | AC-4 | |
 | AC-5 | AC-5 | |
-| AC-6 | AC-6 | split: receipt pages only (Reference price pages are in spec 001 AC-1) |
+| AC-6 | AC-6 | split: receipt screens only (Reference price screens are in spec 001 AC-1) |
 | AC-7 | AC-7 | |
 | AC-8 | AC-8 | |
 | AC-9 | AC-9 | |
@@ -227,3 +227,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 ## 11. Changelog
 - 2026-12-07: created as part of combined spec 001-grocery-receipt-extraction (Q1–Q32 clarified with user)
 - 2026-12-07: Split from combined spec 001-grocery-receipt-extraction; approved by user.
+- 2026-12-07: Wording-only amendment for the mobile client (see spec 000); no behaviour change

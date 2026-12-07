@@ -5,12 +5,12 @@ status: approved            # draft | approved | planned | in-progress | done | 
 owner: TBD
 created: 2026-12-07
 updated: 2026-12-07
-related: ["002", "003"]  # other spec ids
+related: ["000", "002", "003"]  # other spec ids
 ---
 
 # Reference prices
 
-**Depends on:** none.
+**Depends on:** 000 (Mobile app authentication): Guest, Verified User ("User (authenticated, email verified)"), Session and the Login screen.
 **Used by:** 002 (Grocery receipt extraction) uses the Effective reference price to estimate quantities. 003 (Learned prices) updates Overrides and Personal reference prices.
 
 ## 1. Problem & goal
@@ -30,7 +30,7 @@ The original idea that led to this feature is quoted in spec 002, section 1.
 ## 4. Acceptance criteria
 
 ### Access
-- **AC-1** When a Guest tries to reach any Reference price page, the system shall redirect them to the login page.
+- **AC-1** When a Guest tries to reach any Reference price screen or feature, the system shall refuse the request as "not signed in" and return no data, and the app shall show the Login screen (spec 000 AC-11).
 
 ### Personal reference prices and Overrides
 - **AC-2** When a User creates a Personal reference price with a name, a unit (kg, l or piece) and an average price per unit greater than zero, the system shall save it as visible and usable only by that User.
@@ -66,9 +66,9 @@ The original idea that led to this feature is quoted in spec 002, section 1.
 - R4. Units are kg, l and piece. Quantities read in g are converted to kg, and quantities in cl or ml are converted to l. This rule is shared with specs 002 and 003.
 
 ## 6. UX notes
-- **Reference prices:** one list combining shared and personal entries with "shared", "personal" and "overridden" badges. Overridden entries show both prices. Spec 003 adds whether the User's price was entered by hand or learned. Shared entries show their source name and reference date (AC-9). Actions: add a personal price, set or remove an Override. There are no edit or delete actions on shared entries.
-- Prefer Flux components (table, badge, modal for confirmations, callout for hints).
-- The UI language follows the app's language.
+- **Reference prices screen (mobile app):** one list combining shared and personal entries with "shared", "personal" and "overridden" badges. Overridden entries show both prices. Spec 003 adds whether the User's price was entered by hand or learned. Shared entries show their source name and reference date (AC-9). Actions: add a personal price, set or remove an Override. There are no edit or delete actions on shared entries.
+- Mobile screen patterns: a scrollable list with text badges, a confirmation dialog for removing an Override, and an inline hint for the empty state (AC-5).
+- The UI language follows the app's language (Italian only in v1, spec 000 R13).
 
 ## 7. Non-functional requirements
 - **Security and privacy:** Personal reference prices and Overrides are visible only to their owner (AC-16). Shared entries cannot be changed by Users (AC-17).
@@ -91,7 +91,7 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 
 | New AC | Original AC | Note |
 |---|---|---|
-| AC-1 | AC-6 | split: Reference price pages only (receipt pages are in spec 002 AC-6) |
+| AC-1 | AC-6 | split: Reference price screens only (receipt screens are in spec 002 AC-6) |
 | AC-2 | AC-34 | |
 | AC-3 | AC-35 | |
 | AC-4 | AC-36 | |
@@ -119,3 +119,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 ## 11. Changelog
 - 2026-12-07: created as part of combined spec 001-grocery-receipt-extraction (Q1–Q32 clarified with user)
 - 2026-12-07: Split from combined spec 001-grocery-receipt-extraction; approved by user.
+- 2026-12-07: Wording-only amendment for the mobile client (see spec 000); no behaviour change

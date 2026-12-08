@@ -72,4 +72,17 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
 - [x] T27 [mobile] Delete account `src/app/delete-account.tsx` + `useDeleteAccount` (reachable from Profile and Verify email). (AC-38, AC-39, AC-41)
   - test: `src/__tests__/screens/delete-account.test.tsx › AC-38, AC-39, AC-41`
 
-- [ ] T28: Run `/spec-verify 000`
+- [ ] T28: Run `/spec-verify 000` → changes required (review.md, 2026-12-08); see T29–T34
+
+## Post-review fixes (plan §9)
+- [ ] T29 [api] Pending email change survives an expired or exhausted code: `User::pendingEmail()` and `SendVerificationCode` treat an unused `email_verification` row for another address as pending. (AC-34)
+  - test: `EmailVerificationTest` or `ChangeEmailTest › test_ac34_resend_after_expired_or_exhausted_change_code_goes_to_new_address` (+ `pending_email` still shown)
+- [ ] T30 [api] Neutral reset code errors: every rejection on `POST /auth/reset-password` returns 422 `code_status: "rejected"`, `errors.code = auth.code_rejected`, no `attempts_left`, also for an unknown email; attempts still counted. (AC-28, R7)
+  - test: `PasswordResetTest › test_ac28_*` updated; `test_r7_unknown_email_and_wrong_code_get_identical_response`
+- [ ] T31 [api] Sign-in timing: dummy hash cached, never computed per request. (AC-7, R7)
+  - test: `LoginTest › test_r7_unknown_email_does_not_compute_a_new_hash`
+- [ ] T32 [mobile] Change email shows the 429 wait with countdown (AC-25); reset screen shows the neutral `rejected` message without attempts left (AC-28); confirm-email resend after expiry keeps the pending address (AC-34); `CodeStatus` gains `'rejected'`.
+  - test: `change-email.test.tsx › AC-25 …429…`; `reset-password.test.tsx › AC-28 …`; `confirm-email.test.tsx › AC-34 …`
+- [ ] T33 [mobile] Server errors and retry: `strings.common.serverError` on every screen for 5xx/unexpected errors; Create account handles 429; start-up `/me` failure shows a retry; destructive Delete account button. (UX notes)
+  - test: one `… shows a generic message on a server error` per screen; `navigation.test.tsx › start-up server error offers a retry`; `register.test.tsx › 429`
+- [ ] T34: Re-run `/spec-verify 000`

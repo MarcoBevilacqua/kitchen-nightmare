@@ -34,7 +34,7 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
   - test: `ProfileTest::test_ac31_…`, `test_ac32_…` (×2); extend `VerifiedAccessTest::test_ac23_…` with PATCH /me; `AuthorizationTest::test_ac43_no_endpoint_addresses_another_user` (extended in T12 and T13)
 - [x] T10 [api] Email change and correction: `ChangeEmail` action, `EmailChangeRequestedNotification`, `ChangeEmailRequest` (`email`, `current_password:sanctum`), `EmailController@update`; `pending_email` in `UserResource`; `VerifyEmail` handles a pending change (uniqueness re-check). (AC-25, AC-33, AC-34, AC-35)
   - test: `ChangeEmailTest::test_ac25_…` (×2), `test_ac33_…`, `test_ac34_…` (×3), `test_ac35_…`
-- [ ] T11 [api] Password reset: `SendPasswordResetCode`, `ResetPassword`, `PasswordResetCodeNotification`; `ForgotPasswordRequest`, `ResetPasswordRequest` (password rules validated before the code is checked); `PasswordResetCodeController@store`, `NewPasswordController@store`. (AC-26, AC-27, AC-28, AC-29, AC-30)
+- [x] T11 [api] Password reset: `SendPasswordResetCode`, `ResetPassword`, `PasswordResetCodeNotification`; `ForgotPasswordRequest`, `ResetPasswordRequest` (password rules validated before the code is checked); `PasswordResetCodeController@store`, `NewPasswordController@store`. (AC-26, AC-27, AC-28, AC-29, AC-30)
   - test: `ForgotPasswordTest::test_ac26_…`, `test_ac30_…`; `ResetPasswordTest::test_ac27_…`, `test_ac28_…` (×2), `test_ac29_…`
 - [ ] T12 [api] Change password: `ChangePassword` action, `ChangePasswordRequest`, `PasswordController@update` behind `verified`. (AC-23, AC-36, AC-37, AC-43)
   - test: `ChangePasswordTest::test_ac36_…`, `test_ac37_…` (data provider); extend `VerifiedAccessTest::test_ac23_…` and `AuthorizationTest::test_ac43_…`

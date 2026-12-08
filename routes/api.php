@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationCodeController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
+use App\Http\Controllers\Api\V1\Auth\NewPasswordController;
+use App\Http\Controllers\Api\V1\Auth\PasswordResetCodeController;
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\EmailController;
@@ -16,6 +18,14 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     Route::post('/auth/register', [RegisteredUserController::class, 'store'])
         ->middleware('throttle:auth-guest')
         ->name('auth.register');
+
+    Route::post('/auth/forgot-password', [PasswordResetCodeController::class, 'store'])
+        ->middleware('throttle:auth-guest')
+        ->name('auth.forgot-password');
+
+    Route::post('/auth/reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:auth-guest')
+        ->name('auth.reset-password');
 
     // The failure-only limiter lives inside the SignIn action.
     Route::post('/auth/login', [SessionController::class, 'store'])

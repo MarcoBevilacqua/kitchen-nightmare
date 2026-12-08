@@ -231,3 +231,50 @@ describe('AC-34 (AC-22) send a new code to the new address', () => {
     expect(resendButton(strings.verifyEmail.resendIn(42))).toBeDisabled();
   });
 });
+
+describe('AC-34 resend after the code expired keeps the pending address (B1)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('AC-34 after an expired code, Send new code calls sendVerificationCode, confirms it, counts down and the pending address stays', async () => {
+    verifyEmail.mockRejectedValue(codeError('expired', null));
+    sendVerificationCode.mockResolvedValue({ message: 'ok', resend_available_in: 60 });
+    await openConfirmEmail();
+    await submitCode();
+    await screen.findByText(strings.verifyEmail.expiredCode);
+
+    await fireEvent.press(resendButton());
+
+    expect(await screen.findByText(strings.verifyEmail.codeSent)).toBeOnTheScreen();
+    expect(sendVerificationCode).toHaveBeenCalledTimes(1);
+    expect(resendButton(strings.verifyEmail.resendIn(60))).toBeDisabled();
+    expect(screen.getByText(strings.confirmEmail.sentTo(PENDING))).toBeOnTheScreen();
+    expect(screen).toHavePathname('/profile/confirm-email');
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(resendButton(strings.verifyEmail.resendIn(59))).toBeDisabled();
+    expect(screen.getByText(strings.confirmEmail.sentTo(PENDING))).toBeOnTheScreen();
+  });
+
+  it('AC-34 the pending address is still on screen after the resend and the refetch of the user', async () => {
+    verifyEmail.mockRejectedValue(codeError('expired', null));
+    sendVerificationCode.mockResolvedValue({ message: 'ok', resend_available_in: 60 });
+    await openConfirmEmail();
+    await submitCode();
+    await screen.findByText(strings.verifyEmail.expiredCode);
+
+    await fireEvent.press(resendButton());
+    await screen.findByText(strings.verifyEmail.codeSent);
+
+    // The server keeps the pending change (B1), so any refetch of /me still returns pending_email.
+    expect(getMe).toHaveReturnedWith(expect.anything());
+    expect(screen.getByText(strings.confirmEmail.sentTo(PENDING))).toBeOnTheScreen();
+    expect(screen.queryByText(strings.verifyEmail.resend)).not.toBeOnTheScreen();
+  });
+});

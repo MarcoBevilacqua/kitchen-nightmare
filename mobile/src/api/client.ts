@@ -51,7 +51,7 @@ export class ApiError extends Error {
   /** 422 code error: why the code was refused. */
   get codeStatus(): CodeStatus | null {
     const value = field(this.body, 'code_status');
-    return value === 'invalid' || value === 'exhausted' || value === 'expired' ? value : null;
+    return value === 'invalid' || value === 'exhausted' || value === 'expired' || value === 'rejected' ? value : null;
   }
 
   get attemptsLeft(): number | null {

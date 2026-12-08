@@ -81,7 +81,7 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
   - test: `PasswordResetTest › test_ac28_*` updated; `test_r7_unknown_email_and_wrong_code_get_identical_response`
 - [ ] T31 [api] Sign-in timing: dummy hash cached, never computed per request. (AC-7, R7)
   - test: `LoginTest › test_r7_unknown_email_does_not_compute_a_new_hash`
-- [ ] T32 [mobile] Change email shows the 429 wait with countdown (AC-25); reset screen shows the neutral `rejected` message without attempts left (AC-28); confirm-email resend after expiry keeps the pending address (AC-34); `CodeStatus` gains `'rejected'`.
+- [x] T32 [mobile] Change email shows the 429 wait with countdown (AC-25); reset screen shows the neutral `rejected` message without attempts left (AC-28); confirm-email resend after expiry keeps the pending address (AC-34); `CodeStatus` gains `'rejected'`.
   - test: `change-email.test.tsx › AC-25 …429…`; `reset-password.test.tsx › AC-28 …`; `confirm-email.test.tsx › AC-34 …`
 - [ ] T33 [mobile] Server errors and retry: `strings.common.serverError` on every screen for 5xx/unexpected errors; Create account handles 429; start-up `/me` failure shows a retry; destructive Delete account button. (UX notes)
   - test: one `… shows a generic message on a server error` per screen; `navigation.test.tsx › start-up server error offers a retry`; `register.test.tsx › 429`

@@ -94,6 +94,7 @@ export const strings = {
     title: 'Imposta una nuova password',
     submit: 'Imposta password',
     backToLogin: 'Torna ad accedere',
+    codeRejected: 'Il codice non è valido o è scaduto. Richiedi un nuovo codice.',
   },
   changePassword: {
     title: 'Cambia password',

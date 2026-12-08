@@ -221,6 +221,78 @@ describe('AC-35 refused input', () => {
   });
 });
 
+describe('AC-25 (R2) the Verification code limit is per User: the 429 wait is shown', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const throttled = () => new ApiError(429, 'Too Many Requests', {}, { retry_after: 42, message: 'Troppi tentativi.' });
+
+  it('AC-25 a 429 shows "try again in N seconds" (announced), disables submit and does not navigate', async () => {
+    changeEmail.mockRejectedValue(throttled());
+    await openChangeEmail();
+
+    await fillAndSubmit();
+
+    expect(await screen.findByText(strings.throttle.tryAgainIn(42))).toBeOnTheScreen();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(strings.throttle.tryAgainIn(42));
+    expect(submitButton()).toBeDisabled();
+    expect(screen).toHavePathname('/change-email');
+    expect(screen.getByLabelText(strings.fields.email).props.value).toBe('nuovo@example.com');
+    expect(changeEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-25 pressing the disabled submit during the wait sends no second request', async () => {
+    changeEmail.mockRejectedValue(throttled());
+    await openChangeEmail();
+    await fillAndSubmit();
+    await screen.findByText(strings.throttle.tryAgainIn(42));
+
+    await fireEvent.press(submitButton());
+
+    expect(changeEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-25 the message counts down every second and the button is enabled again at 0', async () => {
+    changeEmail.mockRejectedValue(throttled());
+    await openChangeEmail();
+    await fillAndSubmit();
+    await screen.findByText(strings.throttle.tryAgainIn(42));
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(screen.getByText(strings.throttle.tryAgainIn(41))).toBeOnTheScreen();
+    expect(submitButton()).toBeDisabled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(41_000);
+    });
+    expect(screen.queryByText(/riprova tra|riprova/i)).not.toBeOnTheScreen();
+    expect(submitButton()).toBeEnabled();
+    expect(screen).toHavePathname('/change-email');
+  });
+
+  it('AC-25 after the wait the user can submit again', async () => {
+    changeEmail.mockRejectedValueOnce(throttled());
+    changeEmail.mockResolvedValueOnce(makeUser({ email: 'nuovo@example.com' }));
+    await openChangeEmail();
+    await fillAndSubmit();
+    await screen.findByText(strings.throttle.tryAgainIn(42));
+    await act(async () => {
+      jest.advanceTimersByTime(42_000);
+    });
+
+    await fireEvent.press(submitButton());
+
+    await waitFor(() => expect(screen).toHavePathname('/verify-email'));
+    expect(changeEmail).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('useChangeEmail', () => {
   function setup() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

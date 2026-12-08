@@ -27,7 +27,7 @@ export type NewSession = {
 // ---- Error body shapes (what `ApiError.data` contains) ----
 
 /** 422 code error: `invalid`, `exhausted` (5th wrong attempt) or `expired` (expired, used, replaced, none). */
-export type CodeStatus = 'invalid' | 'exhausted' | 'expired';
+export type CodeStatus = 'invalid' | 'exhausted' | 'expired' | 'rejected';
 
 export type ValidationBody = {
   message: string;

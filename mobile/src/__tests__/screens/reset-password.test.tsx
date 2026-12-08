@@ -14,9 +14,7 @@
  *    PasswordRulesHint, SubmitButton `strings.resetPassword.submit`, resend SubmitButton `strings.verifyEmail.resend`
  *    (always visible), link (role link) `strings.resetPassword.backToLogin` -> /login.
  *  - Client check (no API call): password !== confirmation -> `strings.fields.passwordMismatch` on the confirmation field.
- *  - Server 422 with `code_status` (invalid/exhausted/expired) -> error of the code field, same texts as Verify email:
- *    `${strings.verifyEmail.wrongCode} ${strings.verifyEmail.attemptsLeft(n)}` (just `wrongCode` when attempts_left is
- *    null), `strings.verifyEmail.exhaustedCode`, `strings.verifyEmail.expiredCode`. Resend stays enabled.
+ *  - Server 422 with `code_status: 'rejected'` -> `strings.resetPassword.codeRejected` on the code field (see Post-review below).
  *  - Server 422 WITHOUT `code_status` -> each `errors.<field>[0]` on its field (password, password_confirmation); the
  *    typed code (and passwords) stay in the inputs and no code error appears (AC-29).
  *  - 429 on submit -> `strings.throttle.tryAgainIn(retry_after)`, submit disabled while the countdown runs.
@@ -24,8 +22,13 @@
  *    and a fixed 60 s countdown (button named `strings.verifyEmail.resendIn(60)`, disabled); 429 -> throttle message and
  *    countdown from `retry_after`; network error -> `strings.common.networkError`.
  *
+ * Post-review (T32, AC-28, R7): for reset the server answers EVERY code rejection with 422
+ * `{ errors: { code: [...] }, code_status: 'rejected' }` and no `attempts_left`. The code field then shows the neutral
+ * `strings.resetPassword.codeRejected` (never an attempts-left text); `CodeStatus` includes 'rejected'.
+ *
  * Strings to add to `src/i18n/it.ts`:
- *    resetPassword.backToLogin: 'Torna ad accedere'   (and forgotPassword.backToLogin, see forgot-password.test.tsx)
+ *    resetPassword.backToLogin: 'Torna ad accedere'
+ *    resetPassword.codeRejected: 'Il codice non è valido o è scaduto. Richiedi un nuovo codice.'   (and forgotPassword.backToLogin, see forgot-password.test.tsx)
  */
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, renderHook, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -76,16 +79,16 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 const newSession = (): NewSession => ({ token: 'new-token', expires_at: '2027-01-01T00:00:00Z', user: makeUser() });
 
-function codeError(codeStatus: string, attemptsLeft: number | null): ApiError {
+/** What the API sends for any refused reset code (R7): the same body whatever the reason, no attempts_left. */
+function rejectedError(): ApiError {
   return new ApiError(
     422,
     'The given data was invalid.',
-    { code: ['Codice non valido.'] },
+    { code: ['Testo del server.'] },
     {
       message: 'The given data was invalid.',
-      errors: { code: ['Codice non valido.'] },
-      code_status: codeStatus,
-      attempts_left: attemptsLeft,
+      errors: { code: ['Testo del server.'] },
+      code_status: 'rejected',
     },
   );
 }
@@ -224,15 +227,15 @@ describe('AC-27 valid code and new password', () => {
 });
 
 describe('AC-28 wrong, expired or exhausted code', () => {
-  it('AC-28 a wrong code shows the attempts left on the code field, announced, and keeps what was typed', async () => {
-    resetPassword.mockRejectedValue(codeError('invalid', 3));
+  it('AC-28 a refused code shows the neutral message on the code field, announced, and keeps what was typed', async () => {
+    resetPassword.mockRejectedValue(rejectedError());
     await openReset();
 
     await submit();
 
-    const message = `${strings.verifyEmail.wrongCode} ${strings.verifyEmail.attemptsLeft(3)}`;
-    expect(await screen.findByText(message)).toBeOnTheScreen();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(message);
+    expect(await screen.findByText(strings.resetPassword.codeRejected)).toBeOnTheScreen();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(strings.resetPassword.codeRejected);
+    expect(screen.getByLabelText(strings.fields.code).props['aria-invalid']).toBe(true);
     expect(screen).toHavePathname('/reset-password');
     expect(screen.getByLabelText(strings.fields.code).props.value).toBe('123456');
     expect(screen.getByLabelText(strings.fields.newPassword).props.value).toBe('correct horse battery');
@@ -241,35 +244,42 @@ describe('AC-28 wrong, expired or exhausted code', () => {
     expect(tokenSet).not.toHaveBeenCalled();
   });
 
-  it('AC-28 shows only "wrong code" when the API sends no attempts left', async () => {
-    resetPassword.mockRejectedValue(codeError('invalid', null));
+  it('AC-28 (R7) the refused code never reveals why: no attempts left, wrong, exhausted or expired text', async () => {
+    resetPassword.mockRejectedValue(rejectedError());
     await openReset();
 
     await submit();
 
-    expect(await screen.findByText(strings.verifyEmail.wrongCode)).toBeOnTheScreen();
+    await screen.findByText(strings.resetPassword.codeRejected);
+    expect(screen.queryByText(/tentativ/i)).not.toBeOnTheScreen();
+    expect(screen.queryByText(strings.verifyEmail.wrongCode)).not.toBeOnTheScreen();
+    expect(screen.queryByText(strings.verifyEmail.exhaustedCode)).not.toBeOnTheScreen();
+    expect(screen.queryByText(strings.verifyEmail.expiredCode)).not.toBeOnTheScreen();
+    expect(screen.queryByText('Testo del server.')).not.toBeOnTheScreen();
   });
 
-  it('AC-28 an exhausted code asks for a new one and the resend action is available', async () => {
-    resetPassword.mockRejectedValue(codeError('exhausted', null));
+  it('AC-28 after a refused code the resend action stays enabled', async () => {
+    resetPassword.mockRejectedValue(rejectedError());
     await openReset();
 
     await submit();
 
-    expect(await screen.findByText(strings.verifyEmail.exhaustedCode)).toBeOnTheScreen();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(strings.verifyEmail.exhaustedCode);
+    await screen.findByText(strings.resetPassword.codeRejected);
     expect(resendButton()).toBeEnabled();
   });
 
-  it('AC-28 an expired code asks for a new one and the resend action is available', async () => {
-    resetPassword.mockRejectedValue(codeError('expired', null));
+  it('AC-28 the neutral message goes away when the user submits again', async () => {
+    resetPassword.mockRejectedValueOnce(rejectedError());
+    resetPassword.mockResolvedValueOnce(newSession());
     await openReset();
-
     await submit();
+    await screen.findByText(strings.resetPassword.codeRejected);
 
-    expect(await screen.findByText(strings.verifyEmail.expiredCode)).toBeOnTheScreen();
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(strings.verifyEmail.expiredCode);
-    expect(resendButton()).toBeEnabled();
+    await fireEvent.changeText(screen.getByLabelText(strings.fields.code), '654321');
+    await fireEvent.press(submitButton());
+
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(screen.queryByText(strings.resetPassword.codeRejected)).not.toBeOnTheScreen();
   });
 
   it('AC-28 "Send a new code" asks the API for a new reset code for the same email and starts a 60 s countdown', async () => {
@@ -305,6 +315,47 @@ describe('AC-28 wrong, expired or exhausted code', () => {
 
     expect(await screen.findByText(strings.common.networkError)).toBeOnTheScreen();
     expect(resendButton()).toBeEnabled();
+  });
+});
+
+describe('AC-28 countdowns with fake timers', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('AC-28 the resend countdown ticks down every second and resend is enabled again at 0', async () => {
+    forgotPassword.mockResolvedValue({ message: 'ok' });
+    await openReset();
+    await fireEvent.press(resendButton());
+    await screen.findByText(strings.verifyEmail.codeSent);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(resendButton(strings.verifyEmail.resendIn(59))).toBeDisabled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(59_000);
+    });
+    expect(resendButton()).toBeEnabled();
+  });
+
+  it('AC-27 the submit 429 countdown re-enables the submit button at 0', async () => {
+    resetPassword.mockRejectedValue(new ApiError(429, 'Too Many Requests', {}, { retry_after: 5 }));
+    await openReset();
+    await submit();
+    await screen.findByText(strings.throttle.tryAgainIn(5));
+    expect(submitButton()).toBeDisabled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expect(screen.queryByText(strings.throttle.tryAgainIn(5))).not.toBeOnTheScreen();
+    expect(submitButton()).toBeEnabled();
   });
 });
 
@@ -347,9 +398,8 @@ describe('AC-29 password rules and confirmation', () => {
     );
     expect(screen.getByLabelText(strings.fields.code).props.value).toBe('123456');
     // The code was not refused: no code error and no "wrong code" text.
+    expect(screen.queryByText(strings.resetPassword.codeRejected)).not.toBeOnTheScreen();
     expect(screen.queryByText(strings.verifyEmail.wrongCode)).not.toBeOnTheScreen();
-    expect(screen.queryByText(strings.verifyEmail.exhaustedCode)).not.toBeOnTheScreen();
-    expect(screen.queryByText(strings.verifyEmail.expiredCode)).not.toBeOnTheScreen();
     expect(screen).toHavePathname('/reset-password');
     expect(tokenSet).not.toHaveBeenCalled();
     expect(submitButton()).toBeEnabled();
@@ -426,8 +476,8 @@ describe('useResetPassword', () => {
     await waitFor(() => expect(resetPassword).toHaveBeenCalledWith(expect.objectContaining({ device_name: 'mobile' })));
   });
 
-  it('AC-28 a refused code surfaces the ApiError (with codeStatus and attemptsLeft) and stores nothing', async () => {
-    const error = codeError('invalid', 2);
+  it('AC-28 a refused code surfaces the ApiError (codeStatus "rejected", no attemptsLeft) and stores nothing', async () => {
+    const error = rejectedError();
     resetPassword.mockRejectedValue(error);
     const { result } = await renderHook(() => useResetPassword(), { wrapper });
 
@@ -436,8 +486,8 @@ describe('useResetPassword', () => {
     });
 
     await waitFor(() => expect(result.current.error).toBe(error));
-    expect(error.codeStatus).toBe('invalid');
-    expect(error.attemptsLeft).toBe(2);
+    expect(error.codeStatus).toBe('rejected');
+    expect(error.attemptsLeft).toBeNull();
     expect(tokenSet).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,9 @@ export function codeErrorMessage(error: ApiError): string {
       return strings.verifyEmail.exhaustedCode;
     case 'expired':
       return strings.verifyEmail.expiredCode;
+    case 'rejected':
+      // Password reset (AC-28): neutral text, never says why and never shows attempts left.
+      return strings.resetPassword.codeRejected;
     default: {
       // No code_status but an `email` error: the new address was taken meanwhile, so it is not a wrong code.
       const emailMessage = error.errors.email?.[0];

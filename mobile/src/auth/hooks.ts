@@ -1,8 +1,10 @@
 /** TanStack Query hooks for auth data. Screens use these, never the API functions directly. */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Device from 'expo-device';
 
-import { getMe, login, register } from '../api/auth';
+import { getMe, login, register, sendVerificationCode, verifyEmail } from '../api/auth';
+import type { ApiError } from '../api/client';
+import type { User, VerificationCodeSentResponse } from '../api/types';
 import { useSession } from './SessionProvider';
 
 /** The backend creates one token per device and names it; fall back when the model is unknown. */
@@ -60,5 +62,28 @@ export function useRegister() {
       const session = await register({ ...input, device_name: deviceName() });
       await signIn(session);
     },
+  });
+}
+
+/**
+ * Verify the email with the 6-digit code (`POST /email/verify`).
+ * The three generics are: data returned, error type, variables passed to `mutate`.
+ * On success the returned (now verified) user replaces the `['me']` cache, so the route guards move to home.
+ */
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+
+  return useMutation<User, ApiError, { code: string }>({
+    mutationFn: ({ code }) => verifyEmail({ code }),
+    onSuccess: (user) => {
+      queryClient.setQueryData(ME_KEY, user);
+    },
+  });
+}
+
+/** Ask for a new verification code (`POST /email/verification-code`). `void` = `mutate()` takes no variables. */
+export function useSendVerificationCode() {
+  return useMutation<VerificationCodeSentResponse, ApiError, void>({
+    mutationFn: () => sendVerificationCode(),
   });
 }

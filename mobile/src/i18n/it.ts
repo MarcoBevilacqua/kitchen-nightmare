@@ -82,6 +82,7 @@ export const strings = {
     wrongCode: 'Codice errato.',
     attemptsLeft: (n: number) => `Tentativi rimasti: ${n}.`,
     expiredCode: 'Il codice è scaduto. Richiedine uno nuovo.',
+    exhaustedCode: 'Troppi tentativi errati. Richiedi un nuovo codice.',
   },
   forgotPassword: {
     title: 'Password dimenticata',

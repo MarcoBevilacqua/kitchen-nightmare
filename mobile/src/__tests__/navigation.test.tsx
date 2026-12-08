@@ -102,15 +102,13 @@ describe('stored Session', () => {
     expect(tokenClear).not.toHaveBeenCalled();
   });
 
-  // The app QueryClient retries a 5xx twice with 1 s and 2 s delays (src/api/queryClient.ts), so the error only
-  // surfaces after about 3 s: hence the longer timeouts here.
   it('AC-12 a start-up server error offers a retry', async () => {
     tokenGet.mockResolvedValue('stored-token');
     getMe.mockRejectedValue(new ApiError(500, 'Server Error'));
 
     await renderRouter(APP_DIR, { initialUrl: '/' });
 
-    expect(await screen.findByText(strings.common.serverError, {}, { timeout: 8000 })).toBeOnTheScreen();
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
     const retryButton = screen.getByRole('button', { name: strings.common.retry });
     expect(retryButton).toBeEnabled();
     expect(tokenClear).not.toHaveBeenCalled();
@@ -125,7 +123,7 @@ describe('stored Session', () => {
     expect(screen.queryByRole('button', { name: strings.common.retry })).not.toBeOnTheScreen();
     expect(getMe).toHaveBeenCalled();
     expect(tokenClear).not.toHaveBeenCalled();
-  }, 20000);
+  });
 });
 
 describe('Unverified User', () => {

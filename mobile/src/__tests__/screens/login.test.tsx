@@ -215,6 +215,15 @@ describe('AC-8 throttled sign-in', () => {
     expect(screen.getByRole('button', { name: strings.login.submit })).toBeDisabled();
     expect(screen.queryByText(strings.login.invalidCredentials)).not.toBeOnTheScreen();
   });
+});
+
+describe('AC-8 throttled sign-in countdown with fake timers', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
   it('AC-8 the wait counts down and the button works again when it elapses', async () => {
     login.mockRejectedValueOnce(new ApiError(429, 'Too Many Requests', {}, { retry_after: 2 }));
@@ -223,12 +232,16 @@ describe('AC-8 throttled sign-in', () => {
     await fillAndSubmit();
     await screen.findByText(strings.throttle.tryAgainIn(2));
 
-    await waitFor(() => expect(screen.getByText(strings.throttle.tryAgainIn(1))).toBeOnTheScreen(), {
-      timeout: 3000,
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
     });
-    await waitFor(() => expect(screen.getByRole('button', { name: strings.login.submit })).toBeEnabled(), {
-      timeout: 3000,
+    expect(screen.getByText(strings.throttle.tryAgainIn(1))).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: strings.login.submit })).toBeDisabled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
     });
+    expect(screen.getByRole('button', { name: strings.login.submit })).toBeEnabled();
     expect(screen.queryByText(strings.throttle.tryAgainIn(1))).not.toBeOnTheScreen();
   });
 });

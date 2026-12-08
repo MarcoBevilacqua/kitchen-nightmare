@@ -285,15 +285,31 @@ describe('AC-22 send a new code', () => {
     expect(screen.queryByRole('button', { name: strings.verifyEmail.resend })).not.toBeOnTheScreen();
   });
 
-  it('AC-22 the countdown ticks down and the button works again at zero', async () => {
-    sendVerificationCode.mockResolvedValue({ message: 'ok', resend_available_in: 2 });
-    await openVerifyEmail();
+  describe('countdown with fake timers', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-    await fireEvent.press(resendButton());
-    await screen.findByRole('button', { name: strings.verifyEmail.resendIn(2) });
+    it('AC-22 the countdown ticks down and the button works again at zero', async () => {
+      sendVerificationCode.mockResolvedValue({ message: 'ok', resend_available_in: 2 });
+      await openVerifyEmail();
 
-    await waitFor(() => expect(resendButton(strings.verifyEmail.resendIn(1))).toBeDisabled(), { timeout: 3000 });
-    await waitFor(() => expect(resendButton()).toBeEnabled(), { timeout: 3000 });
+      await fireEvent.press(resendButton());
+      await screen.findByRole('button', { name: strings.verifyEmail.resendIn(2) });
+
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(resendButton(strings.verifyEmail.resendIn(1))).toBeDisabled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(resendButton()).toBeEnabled();
+    });
   });
 
   it('AC-22 a 429 shows how long to wait and counts down from retry_after', async () => {

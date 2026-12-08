@@ -153,7 +153,7 @@ describe('AC-25 Unverified User corrects the address', () => {
   });
 });
 
-describe('AC-33Verified User asks for a change', () => {
+describe('AC-33 Verified User asks for a change', () => {
   it('AC-33 goes to the confirm-email screen, which shows the pending address', async () => {
     getMe.mockResolvedValue(verifiedUser());
     changeEmail.mockResolvedValue(verifiedUser({ pending_email: 'nuovo@example.com' }));

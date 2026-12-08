@@ -4,8 +4,10 @@ namespace Tests\Feature\Api\V1\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Sanctum\PersonalAccessToken;
+use Mockery;
 use Tests\TestCase;
 
 /**
@@ -121,6 +123,32 @@ class LoginTest extends TestCase
         $this->assertJsonMissingToken($unknown);
         $this->assertJsonMissingToken($wrong);
         $this->assertSame(0, PersonalAccessToken::query()->count());
+    }
+
+    /**
+     * AC-7, R7: the dummy hash for unknown emails is cached, not recomputed per request.
+     * The first failed login may seed the cache; after that no Hash::make is allowed, while
+     * Hash::check still runs for real (one check per unknown-email attempt).
+     */
+    public function test_r7_unknown_email_does_not_compute_a_new_hash(): void
+    {
+        User::factory()->create(['email' => 'mario@example.it']);
+
+        $this->loginFrom(self::IP_A, ['email' => 'nobody@example.it'])->assertUnprocessable();
+
+        $hash = Mockery::mock(Hash::getFacadeRoot())->makePartial();
+        Hash::swap($hash);
+        $hash->shouldReceive('make')->never();
+        $hash->shouldReceive('check')->twice()->passthru();
+
+        $first = $this->loginFrom(self::IP_A, ['email' => 'nobody@example.it']);
+        $second = $this->loginFrom(self::IP_A, ['email' => 'other-nobody@example.it']);
+
+        foreach ([$first, $second] as $response) {
+            $response->assertUnprocessable()
+                ->assertJsonValidationErrors(['email'])
+                ->assertJsonPath('errors.email.0', trans('auth.failed'));
+        }
     }
 
     private function assertJsonMissingToken($response): void

@@ -10,6 +10,7 @@ use App\Notifications\Auth\VerificationCodeNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -364,5 +365,111 @@ class ChangeEmailTest extends TestCase
             $this->assertNull($fresh?->pendingEmail());
             $this->assertNoEmailSent();
         }
+    }
+
+    private const RESEND_URL = '/api/v1/email/verification-code';
+
+    /**
+     * AC-34 (post-review B1): a pending change survives an expired or exhausted code.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function deadCodeProvider(): array
+    {
+        return ['expired' => ['expired'], 'exhausted' => ['exhausted']];
+    }
+
+    #[DataProvider('deadCodeProvider')]
+    public function test_ac34_dead_code_keeps_the_pending_email_and_resend_goes_to_the_new_address(string $state): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        $oldEmail = $user->email;
+        $factory = AuthCode::factory()->for($user)->forEmailChange(self::NEW_EMAIL);
+        $factory = $state === 'expired' ? $factory->expired() : $factory->sentSecondsAgo(61)->exhausted();
+        $old = $factory->create(['code_hash' => AuthCode::hashCode(self::CODE)]);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.email', $oldEmail)
+            ->assertJsonPath('data.pending_email', self::NEW_EMAIL);
+
+        $this->postJson(self::RESEND_URL)
+            ->assertStatus(202)
+            ->assertJsonStructure(['message', 'resend_available_in']);
+
+        Notification::assertSentOnDemandTimes(VerificationCodeNotification::class, 1);
+        Notification::assertSentOnDemand(
+            VerificationCodeNotification::class,
+            fn (VerificationCodeNotification $n, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === self::NEW_EMAIL
+                && hash_equals(AuthCode::hashCode($n->code), $this->row($user)->code_hash),
+        );
+        Notification::assertNotSentTo($user, VerificationCodeNotification::class);
+
+        $row = $this->row($user);
+        $this->assertSame(self::NEW_EMAIL, $row->email);
+        $this->assertSame(0, $row->failed_attempts);
+        $this->assertNotSame($old->code_hash, $row->code_hash);
+        $this->assertTrue($row->isUsable());
+        $this->assertSame($oldEmail, $user->fresh()->email);
+    }
+
+    public function test_ac34_code_sent_on_demand_after_expiry_confirms_the_change_and_ends_the_pending_state(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        AuthCode::factory()->for($user)->forEmailChange(self::NEW_EMAIL)->expired()
+            ->create(['code_hash' => AuthCode::hashCode(self::CODE)]);
+        Sanctum::actingAs($user);
+
+        $this->postJson(self::RESEND_URL)->assertStatus(202);
+
+        $sent = null;
+        Notification::assertSentOnDemand(
+            VerificationCodeNotification::class,
+            function (VerificationCodeNotification $n) use (&$sent): bool {
+                $sent = $n->code;
+
+                return true;
+            },
+        );
+
+        $this->postJson(self::VERIFY_URL, ['code' => $sent])
+            ->assertOk()
+            ->assertJsonPath('data.email', self::NEW_EMAIL)
+            ->assertJsonPath('data.email_verified', true)
+            ->assertJsonPath('data.pending_email', null);
+
+        $this->assertSame(self::NEW_EMAIL, $user->fresh()->email);
+        $this->assertNotNull($this->row($user)->used_at);
+
+        $this->getJson('/api/v1/me')->assertJsonPath('data.pending_email', null);
+        $this->postJson(self::RESEND_URL)->assertStatus(409);
+    }
+
+    public function test_ac34_resend_with_a_dead_pending_code_still_respects_the_60_second_cooldown(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        AuthCode::factory()->for($user)->forEmailChange(self::NEW_EMAIL)->exhausted()
+            ->create(['code_hash' => AuthCode::hashCode(self::CODE)]);
+        Sanctum::actingAs($user);
+
+        $this->postJson(self::RESEND_URL)->assertStatus(429);
+        Notification::assertNothingSent();
+    }
+
+    public function test_ac34_consumed_change_is_not_pending_and_resend_is_409(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        AuthCode::factory()->for($user)->forEmailChange(self::NEW_EMAIL)->used()->expired()
+            ->create(['code_hash' => AuthCode::hashCode(self::CODE)]);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/me')->assertJsonPath('data.pending_email', null);
+        $this->postJson(self::RESEND_URL)->assertStatus(409);
+        Notification::assertNothingSent();
     }
 }

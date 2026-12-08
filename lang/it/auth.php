@@ -17,6 +17,7 @@ return [
     'code_invalid' => 'Il codice non è corretto.',
     'code_exhausted' => 'Troppi tentativi errati. Richiedi un nuovo codice.',
     'code_expired' => 'Il codice è scaduto o non è più valido. Richiedi un nuovo codice.',
+    'code_rejected' => 'Il codice non è valido o è scaduto. Richiedi un nuovo codice.',
     'code_attempts_left' => 'Tentativi rimasti: :count.',
     'code_sent' => 'Ti abbiamo inviato un nuovo codice di verifica.',
     'nothing_to_verify' => 'Non c\'è nulla da verificare.',

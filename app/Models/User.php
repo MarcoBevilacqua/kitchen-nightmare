@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\AuthCodePurpose;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -68,16 +67,12 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * The address of a usable email verification code that differs from the current email.
+     * The address of an unused email verification code that differs from the current email,
+     * even when that code has expired or run out of attempts (a resend can still reach it).
      */
     public function pendingEmail(): ?string
     {
-        $code = $this->authCodes()
-            ->usable()
-            ->where('purpose', AuthCodePurpose::EmailVerification)
-            ->first();
-
-        return $code !== null && $code->email !== $this->email ? $code->email : null;
+        return $this->authCodes()->pendingChange($this->email)->value('email');
     }
 
     /**

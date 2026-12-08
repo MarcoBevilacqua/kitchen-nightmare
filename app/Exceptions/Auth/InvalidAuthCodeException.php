@@ -21,11 +21,17 @@ class InvalidAuthCodeException extends Exception
             ? $this->getMessage()
             : $this->getMessage().' '.__('auth.code_attempts_left', ['count' => $attemptsLeft]);
 
-        return new JsonResponse([
+        $body = [
             'message' => $this->getMessage(),
             'errors' => ['code' => [$detail]],
             'code_status' => $this->status->value,
-            'attempts_left' => $attemptsLeft,
-        ], 422);
+        ];
+
+        // A rejected code (password reset) never exposes the attempt counter.
+        if ($this->status !== AuthCodeStatus::Rejected) {
+            $body['attempts_left'] = $attemptsLeft;
+        }
+
+        return new JsonResponse($body, 422);
     }
 }

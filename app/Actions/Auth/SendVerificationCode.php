@@ -21,9 +21,7 @@ class SendVerificationCode
             ->where('purpose', AuthCodePurpose::EmailVerification->value)
             ->first();
 
-        $pendingTarget = $row !== null && $row->isUsable() && $row->email !== $user->email
-            ? $row->email
-            : null;
+        $pendingTarget = $user->pendingEmail();
 
         if ($user->email_verified_at !== null && $pendingTarget === null) {
             throw new NothingToVerifyException;

@@ -23,7 +23,7 @@ class ResetPassword
         $user = User::query()->where('email', $email)->first();
 
         if ($user === null) {
-            throw new InvalidAuthCodeException(AuthCodeStatus::Expired);
+            throw new InvalidAuthCodeException(AuthCodeStatus::Rejected);
         }
 
         $token = null;
@@ -47,7 +47,8 @@ class ResetPassword
         );
 
         if (! $check->isOk() || $token === null) {
-            throw new InvalidAuthCodeException($check->status, $check->attemptsLeft);
+            // Every rejection looks the same, so the response reveals neither the account nor the code state.
+            throw new InvalidAuthCodeException(AuthCodeStatus::Rejected);
         }
 
         return [$user, $token];

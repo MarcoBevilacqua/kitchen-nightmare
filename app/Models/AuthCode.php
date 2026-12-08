@@ -94,6 +94,19 @@ class AuthCode extends Model
     }
 
     /**
+     * An unused code that targets an address other than the user's current one, whatever its expiry or attempts.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopePendingChange(Builder $query, string $currentEmail): Builder
+    {
+        return $query->whereNull('used_at')
+            ->where('purpose', AuthCodePurpose::EmailVerification)
+            ->where('email', '<>', $currentEmail);
+    }
+
+    /**
      * @param  Builder<static>  $query
      * @return Builder<static>
      */

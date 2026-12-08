@@ -8,4 +8,5 @@ enum AuthCodeStatus: string
     case Invalid = 'invalid';
     case Exhausted = 'exhausted';
     case Expired = 'expired';
+    case Rejected = 'rejected';
 }

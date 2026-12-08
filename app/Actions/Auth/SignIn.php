@@ -4,6 +4,7 @@ namespace App\Actions\Auth;
 
 use App\Exceptions\Auth\TooManyAttemptsException;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -49,8 +50,17 @@ class SignIn
         return [$user, ($this->issueSession)($user, $deviceName)];
     }
 
+    /**
+     * A bcrypt hash to check against for unknown emails.
+     *
+     * It is cached (not built per request, as PHP-FPM keeps no state between requests) so an unknown
+     * email costs exactly one Hash::check, like a known one. The key includes driver and cost so a
+     * config change produces a fresh hash with the same cost as real ones.
+     */
     private function dummyHash(): string
     {
-        return Hash::make('dummy-password');
+        $key = 'auth.dummy_hash:'.config('hashing.driver').':'.config('hashing.bcrypt.rounds');
+
+        return Cache::rememberForever($key, fn (): string => Hash::make('dummy-password'));
     }
 }

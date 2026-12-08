@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -231,9 +232,7 @@ class PasswordResetTest extends TestCase
 
         $this->postJson(self::RESET_URL, $this->resetPayload($user))->assertOk();
 
-        $this->postJson(self::RESET_URL, $this->resetPayload($user, ['password' => 'another-Pass-9', 'password_confirmation' => 'another-Pass-9']))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'expired');
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user, ['password' => 'another-Pass-9', 'password_confirmation' => 'another-Pass-9'])));
 
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $user->fresh()->password));
     }
@@ -267,29 +266,45 @@ class PasswordResetTest extends TestCase
 
     // ---------------------------------------------------------------- AC-28
 
-    public function test_ac28_wrong_code_counts_attempts(): void
+    /**
+     * AC-28 and R7: every code rejection on reset is the same 422, with no attempts_left.
+     */
+    private function assertCodeRejected(TestResponse $response): TestResponse
+    {
+        $response
+            ->assertUnprocessable()
+            ->assertJsonPath('code_status', 'rejected')
+            ->assertJsonPath('errors.code', [__('auth.code_rejected')])
+            ->assertJsonMissingPath('attempts_left')
+            ->assertJsonStructure(['message', 'errors' => ['code'], 'code_status']);
+
+        $keys = array_keys($response->json());
+        sort($keys);
+        $this->assertSame(['code_status', 'errors', 'message'], $keys);
+
+        return $response;
+    }
+
+    public function test_ac28_rejection_message_is_a_real_translation(): void
+    {
+        $this->assertNotSame('auth.code_rejected', __('auth.code_rejected'));
+    }
+
+    public function test_ac28_wrong_code_is_rejected_without_attempts_left_but_still_counted(): void
     {
         $user = $this->userWithResetCode();
 
-        foreach ([4, 3, 2, 1] as $left) {
-            $this->postJson(self::RESET_URL, $this->resetPayload($user, ['code' => self::WRONG_CODE]))
-                ->assertUnprocessable()
-                ->assertJsonPath('code_status', 'invalid')
-                ->assertJsonPath('attempts_left', $left)
-                ->assertJsonValidationErrors(['code']);
+        foreach ([1, 2, 3, 4] as $count) {
+            $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user, ['code' => self::WRONG_CODE])));
+            $this->assertSame($count, $this->row($user)->failed_attempts, 'failed attempts are committed despite the 422');
         }
 
-        $this->assertSame(4, $this->row($user)->failed_attempts, 'failed attempts are committed despite the 422');
-
-        $this->postJson(self::RESET_URL, $this->resetPayload($user, ['code' => self::WRONG_CODE]))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'exhausted')
-            ->assertJsonPath('attempts_left', null);
+        // The fifth wrong attempt looks the same as the others.
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user, ['code' => self::WRONG_CODE])));
+        $this->assertSame(5, $this->row($user)->failed_attempts);
 
         // The correct code no longer works after the fifth failure.
-        $this->postJson(self::RESET_URL, $this->resetPayload($user))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'expired');
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user)));
 
         $this->assertSame(5, $this->row($user)->failed_attempts);
         $this->assertPasswordUnchanged($user);
@@ -319,11 +334,7 @@ class PasswordResetTest extends TestCase
             ->create(['code_hash' => AuthCode::hashCode(self::CODE)]);
 
         foreach ([$expired, $used, $exhausted] as $user) {
-            $this->postJson(self::RESET_URL, $this->resetPayload($user))
-                ->assertUnprocessable()
-                ->assertJsonPath('code_status', 'expired')
-                ->assertJsonPath('attempts_left', null)
-                ->assertJsonValidationErrors(['code']);
+            $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user)));
 
             $this->assertPasswordUnchanged($user);
         }
@@ -335,9 +346,7 @@ class PasswordResetTest extends TestCase
     {
         $user = User::factory()->create(['password' => Hash::make(self::OLD_PASSWORD)]);
 
-        $this->postJson(self::RESET_URL, $this->resetPayload($user))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'expired');
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user)));
 
         $this->assertPasswordUnchanged($user);
     }
@@ -347,9 +356,7 @@ class PasswordResetTest extends TestCase
         $user = User::factory()->create(['password' => Hash::make(self::OLD_PASSWORD)]);
         AuthCode::factory()->for($user)->create(['code_hash' => AuthCode::hashCode(self::CODE)]);
 
-        $this->postJson(self::RESET_URL, $this->resetPayload($user))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'expired');
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user)));
 
         $this->assertPasswordUnchanged($user);
     }
@@ -359,9 +366,7 @@ class PasswordResetTest extends TestCase
         $other = $this->userWithResetCode();
         $me = User::factory()->create(['password' => Hash::make(self::OLD_PASSWORD)]);
 
-        $this->postJson(self::RESET_URL, $this->resetPayload($me))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'expired');
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($me)));
 
         $this->assertNull($this->row($other)->used_at);
         $this->assertSame(0, $this->row($other)->failed_attempts);
@@ -377,10 +382,7 @@ class PasswordResetTest extends TestCase
 
         $this->postJson(self::FORGOT_URL, ['email' => $user->email])->assertStatus(202);
 
-        $this->postJson(self::RESET_URL, $this->resetPayload($user))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'invalid')
-            ->assertJsonPath('attempts_left', 4);
+        $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($user)));
 
         $this->assertPasswordUnchanged($user);
     }
@@ -413,17 +415,27 @@ class PasswordResetTest extends TestCase
     {
         $withoutCode = User::factory()->create();
 
-        $unknown = $this->postJson(self::RESET_URL, $this->resetPayload($withoutCode, ['email' => 'nobody@example.it']))
-            ->assertUnprocessable()
-            ->assertJsonPath('code_status', 'expired')
-            ->assertJsonPath('attempts_left', null)
-            ->assertJsonValidationErrors(['code']);
+        $unknown = $this->assertCodeRejected(
+            $this->postJson(self::RESET_URL, $this->resetPayload($withoutCode, ['email' => 'nobody@example.it'])),
+        );
 
-        $known = $this->postJson(self::RESET_URL, $this->resetPayload($withoutCode))
-            ->assertUnprocessable();
+        $known = $this->assertCodeRejected($this->postJson(self::RESET_URL, $this->resetPayload($withoutCode)));
 
         $this->assertSame($known->json(), $unknown->json());
         $this->assertSame(0, AuthCode::query()->count());
+    }
+
+    public function test_r7_unknown_email_and_wrong_code_get_identical_response(): void
+    {
+        $user = $this->userWithResetCode();
+
+        $wrong = $this->postJson(self::RESET_URL, $this->resetPayload($user, ['code' => self::WRONG_CODE]));
+        $unknown = $this->postJson(self::RESET_URL, $this->resetPayload($user, ['email' => 'nobody@example.it', 'code' => self::WRONG_CODE]));
+
+        $this->assertCodeRejected($wrong);
+        $this->assertCodeRejected($unknown);
+        $this->assertSame($wrong->status(), $unknown->status());
+        $this->assertSame($wrong->json(), $unknown->json());
     }
 
     public function test_unknown_email_does_not_issue_a_session(): void

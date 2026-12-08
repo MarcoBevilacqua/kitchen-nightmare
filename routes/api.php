@@ -30,6 +30,6 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
 
     // Home of specs 001-003: authenticated and verified users only.
     Route::middleware(['auth:sanctum', 'verified'])->group(function (): void {
-        //
+        Route::patch('/me', [ProfileController::class, 'update'])->name('me.update');
     });
 });

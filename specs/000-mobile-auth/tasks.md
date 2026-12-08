@@ -57,7 +57,7 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
   - test: `src/__tests__/offline.test.tsx › AC-44 …`, `› AC-45 …` (mock `expo-network`)
 - [x] T20 [mobile] Login screen `src/app/(auth)/login.tsx` + `useLogin`: notices for session ended and account deleted. (AC-6, AC-7, AC-8, AC-13, AC-15)
   - test: `src/__tests__/screens/login.test.tsx › AC-7, AC-8, AC-15`; `navigation.test.tsx › AC-6`
-- [ ] T21 [mobile] Create account screen `src/app/(auth)/register.tsx` + `useRegister` (consent checkbox with Terms and Privacy links via `expo-web-browser`, device name from `expo-device` `modelName`). (AC-1, AC-2, AC-3)
+- [x] T21 [mobile] Create account screen `src/app/(auth)/register.tsx` + `useRegister` (consent checkbox with Terms and Privacy links via `expo-web-browser`, device name from `expo-device` `modelName`). (AC-1, AC-2, AC-3)
   - test: `src/__tests__/screens/register.test.tsx › AC-1, AC-2, AC-3`
 - [ ] T22 [mobile] Verify email screen `src/app/verify-email.tsx` + `useVerifyEmail`, `useSendVerificationCode`. (AC-19, AC-20, AC-21, AC-22, AC-24)
   - test: `src/__tests__/screens/verify-email.test.tsx › AC-19 … AC-24`

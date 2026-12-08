@@ -2,8 +2,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Device from 'expo-device';
 
-import { getMe, login } from '../api/auth';
+import { getMe, login, register } from '../api/auth';
 import { useSession } from './SessionProvider';
+
+/** The backend creates one token per device and names it; fall back when the model is unknown. */
+function deviceName(): string {
+  return Device.modelName ?? 'mobile';
+}
 
 export const ME_KEY = ['me'] as const;
 
@@ -31,7 +36,28 @@ export function useLogin() {
 
   return useMutation({
     mutationFn: async ({ email, password }: { email: string; password: string }) => {
-      const session = await login({ email, password, device_name: Device.modelName ?? 'mobile' });
+      const session = await login({ email, password, device_name: deviceName() });
+      await signIn(session);
+    },
+  });
+}
+
+/**
+ * Create an account (`POST /auth/register`), then start the Session (the API returns a token, like login).
+ * `error` is an `ApiError`; a 422 carries per-field messages in `error.errors` and `error.emailTaken` for AC-3.
+ */
+export function useRegister() {
+  const { signIn } = useSession();
+
+  return useMutation({
+    mutationFn: async (input: {
+      name: string;
+      email: string;
+      password: string;
+      password_confirmation: string;
+      terms_accepted: boolean;
+    }) => {
+      const session = await register({ ...input, device_name: deviceName() });
       await signIn(session);
     },
   });

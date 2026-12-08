@@ -12,7 +12,7 @@ return [
     'password' => 'La password fornita non è corretta.',
     'throttle' => 'Troppi tentativi. Riprova tra :seconds secondi.',
     'unverified' => 'Devi verificare il tuo indirizzo email.',
-    'email_taken' => 'Questa email è già registrata.',
+    'email_taken' => 'Questo indirizzo email è già registrato.',
     'email_unchanged' => 'Questa è già la tua email attuale.',
     'code_invalid' => 'Il codice non è corretto.',
     'code_exhausted' => 'Troppi tentativi errati. Richiedi un nuovo codice.',

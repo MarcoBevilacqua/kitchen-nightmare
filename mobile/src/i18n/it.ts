@@ -48,7 +48,7 @@ export const strings = {
   },
   consent: {
     // The sentence is split around the two links: `prefix` + terms + `middle` + privacy.
-    prefix: 'Dichiaro di avere almeno 16 anni e accetto i ',
+    prefix: 'Dichiaro di avere almeno 18 anni e accetto i ',
     terms: 'Termini di servizio',
     middle: ' e l’',
     privacy: 'Informativa sulla privacy',
@@ -66,6 +66,8 @@ export const strings = {
     title: 'Crea account',
     submit: 'Crea account',
     haveAccount: 'Hai già un account? Accedi',
+    emailTaken: 'Questo indirizzo email è già registrato.',
+    signIn: 'Accedi',
   },
   verifyEmail: {
     title: 'Verifica la tua email',

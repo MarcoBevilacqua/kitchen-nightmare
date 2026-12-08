@@ -65,11 +65,11 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
   - test: `src/__tests__/screens/change-email.test.tsx › AC-25, AC-33, AC-35`; `confirm-email.test.tsx › AC-34`
 - [x] T24 [mobile] Forgot password `src/app/(auth)/forgot-password.tsx` and Set new password `src/app/(auth)/reset-password.tsx` + `useForgotPassword`, `useResetPassword`. (AC-26, AC-27, AC-28, AC-29, AC-30)
   - test: `src/__tests__/screens/forgot-password.test.tsx › AC-26`; `reset-password.test.tsx › AC-27, AC-28, AC-29`
-- [ ] T25 [mobile] Profile `src/app/(app)/profile/index.tsx` + `useUpdateName` (inline name edit, pending email notice, sign out). (AC-16, AC-31, AC-32, AC-46)
+- [x] T25 [mobile] Profile `src/app/(app)/profile/index.tsx` + `useUpdateName` (inline name edit, pending email notice, sign out). (AC-16, AC-31, AC-32, AC-46)
   - test: `src/__tests__/screens/profile.test.tsx › AC-16, AC-31, AC-32`
-- [ ] T26 [mobile] Change password `src/app/(app)/profile/change-password.tsx` + `useChangePassword`. (AC-36, AC-37)
+- [x] T26 [mobile] Change password `src/app/(app)/profile/change-password.tsx` + `useChangePassword`. (AC-36, AC-37)
   - test: `src/__tests__/screens/change-password.test.tsx › AC-36, AC-37`
-- [ ] T27 [mobile] Delete account `src/app/delete-account.tsx` + `useDeleteAccount` (reachable from Profile and Verify email). (AC-38, AC-39, AC-41)
+- [x] T27 [mobile] Delete account `src/app/delete-account.tsx` + `useDeleteAccount` (reachable from Profile and Verify email). (AC-38, AC-39, AC-41)
   - test: `src/__tests__/screens/delete-account.test.tsx › AC-38, AC-39, AC-41`
 
 - [ ] T28: Run `/spec-verify 000`

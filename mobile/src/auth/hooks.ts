@@ -4,12 +4,15 @@ import * as Device from 'expo-device';
 
 import {
   changeEmail,
+  changePassword,
+  deleteAccount,
   forgotPassword,
   getMe,
   login,
   register,
   resetPassword,
   sendVerificationCode,
+  updateName,
   verifyEmail,
 } from '../api/auth';
 import type { ApiError } from '../api/client';
@@ -134,6 +137,41 @@ export function useChangeEmail() {
     mutationFn: (payload) => changeEmail(payload),
     onSuccess: (user) => {
       queryClient.setQueryData(ME_KEY, user);
+    },
+  });
+}
+
+/** Change the display name (`PUT /me`). The returned user replaces the `['me']` cache, so every screen shows it. */
+export function useUpdateName() {
+  const queryClient = useQueryClient();
+
+  return useMutation<User, ApiError, { name: string }>({
+    mutationFn: ({ name }) => updateName({ name }),
+    onSuccess: (user) => {
+      queryClient.setQueryData(ME_KEY, user);
+    },
+  });
+}
+
+/** Change the password (`PUT /me/password`). The token of this device is kept (AC-36), so nothing else happens. */
+export function useChangePassword() {
+  return useMutation<
+    void,
+    ApiError,
+    { current_password: string; password: string; password_confirmation: string }
+  >({
+    mutationFn: (payload) => changePassword(payload),
+  });
+}
+
+/** Delete the account (`DELETE /me`). Only when the API accepts it the Session ends, with the "account deleted" notice. */
+export function useDeleteAccount() {
+  const { endSession } = useSession();
+
+  return useMutation<void, ApiError, { current_password: string }>({
+    mutationFn: async (vars) => {
+      await deleteAccount(vars);
+      await endSession('account-deleted');
     },
   });
 }

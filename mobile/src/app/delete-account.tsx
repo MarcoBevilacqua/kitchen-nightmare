@@ -1,17 +1,67 @@
-import { Stack } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-/** Placeholder: the real screen arrives in a later task of spec 000. */
-export default function Screen() {
+import { useDeleteAccount } from '../auth/hooks';
+import { FormMessage } from '../components/FormMessage';
+import { PasswordField } from '../components/PasswordField';
+import { SubmitButton } from '../components/SubmitButton';
+import { strings } from '../i18n/it';
+
+/** AC-38 explain what is deleted and ask for the password, AC-39 delete, AC-41 wrong password. */
+export default function DeleteAccountScreen() {
+  const [password, setPassword] = useState('');
+  const remove = useDeleteAccount();
+
+  const error = remove.error;
+  const passwordError = error?.isValidationError ? (error.errors.current_password?.[0] ?? null) : null;
+  const networkMessage = error?.isNetworkError ? strings.common.networkError : null;
+
+  function submit() {
+    if (remove.isPending) {
+      return;
+    }
+    remove.reset(); // clears the previous errors
+    remove.mutate({ current_password: password });
+  }
+
   return (
-    <View style={styles.container}>
-      <Stack.Screen options={{ title: 'Elimina account', headerShown: true }} />
-      <Text style={styles.title}>Elimina account</Text>
-    </View>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <Stack.Screen options={{ title: strings.deleteAccount.title, headerShown: true }} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.warning}>{strings.deleteAccount.warning}</Text>
+        <View style={styles.list}>
+          {strings.deleteAccount.consequences.map((item) => (
+            <View key={item} style={styles.item}>
+              <Text>•</Text>
+              <Text style={styles.itemText}>{item}</Text>
+            </View>
+          ))}
+        </View>
+        <PasswordField
+          purpose="current"
+          label={strings.fields.currentPassword}
+          value={password}
+          onChangeText={setPassword}
+          error={passwordError}
+        />
+        <FormMessage message={networkMessage} type="error" />
+        <SubmitButton title={strings.deleteAccount.submit} onPress={submit} loading={remove.isPending} />
+        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.cancel}>
+          <Text style={styles.cancelText}>{strings.common.cancel}</Text>
+        </Pressable>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, fontWeight: '600' },
+  flex: { flex: 1 },
+  content: { gap: 16, padding: 20 },
+  warning: { fontSize: 16, fontWeight: '600' },
+  list: { gap: 6 },
+  item: { flexDirection: 'row', gap: 8 },
+  itemText: { flex: 1 },
+  cancel: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+  cancelText: { color: '#1a56b0', fontSize: 16 },
 });

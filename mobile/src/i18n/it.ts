@@ -118,10 +118,22 @@ export const strings = {
     changePassword: 'Cambia password',
     signOut: 'Esci',
     deleteAccount: 'Elimina account',
+    editName: 'Cambia nome',
+    pendingEmail: (email: string) =>
+      `In attesa di conferma: ${email}. Inserisci il codice che ti abbiamo inviato.`,
+    enterCode: 'Inserisci codice',
   },
   deleteAccount: {
     title: 'Elimina account',
     warning: 'Verranno eliminati definitivamente il tuo account e tutti i tuoi dati. L’operazione non si può annullare.',
+    // AC-38: what is lost, one line each.
+    consequences: [
+      'Il tuo account',
+      'Le tue ricevute, con i file originali',
+      'I tuoi prezzi di riferimento personali',
+      'Le tue sostituzioni di prezzo (override)',
+      'I prezzi appresi dalle tue ricevute',
+    ],
     submit: 'Elimina il mio account',
   },
 } as const;

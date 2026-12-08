@@ -84,4 +84,6 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    'terms_version' => env('AUTH_TERMS_VERSION', '2026-12-07'),
+
 ];

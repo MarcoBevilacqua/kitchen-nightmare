@@ -106,8 +106,8 @@ A code is **usable** when `used_at IS NULL AND failed_attempts < 5 AND expires_a
   - Schedule `sanctum:prune-expired --hours=24` daily in `routes/console.php` (housekeeping; expired tokens are already refused).
 - **Config**
   - `config/sanctum.php`: `'guard' => []` (bearer tokens only, no cookie sessions) and `'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24 * 30)`.
-  - `config/auth.php`: `'terms_version' => env('TERMS_VERSION', '2026-12-07')`.
-  - `.env.example`: `APP_LOCALE=it`, `APP_FALLBACK_LOCALE=it`, `APP_FAKER_LOCALE=it_IT`, `TERMS_VERSION=…`.
+  - `config/auth.php`: `'terms_version' => env('AUTH_TERMS_VERSION', '2026-12-07')`.
+  - `.env.example`: `APP_LOCALE=it`, `APP_FALLBACK_LOCALE=it`, `APP_FAKER_LOCALE=it_IT`, `AUTH_TERMS_VERSION=…`.
   - `lang/it/{validation,auth,passwords}.php` and `lang/it.json`, translated by hand (R13). Tests assert on `__('key')`, not on literal strings.
   - `bootstrap/app.php`: remove `web:` and delete `routes/web.php`. Rewrite the header comment in `routes/api.php`.
 
@@ -311,5 +311,5 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Use 
 ## 8. Rollout
 - Pre-launch, no production users: no feature flag. The migrations are small, and the users backfill only touches development data.
 - **Order:** T1 (if approved; its migration then has the earliest timestamp) → `update_users_for_mobile_auth` and `create_auth_codes_table` (T3) → the other API slices, with the token trigger in T13 → `npx expo install expo-network` (if approved) → the mobile slices. T3 does not depend on T1: it converts `two_factor_confirmed_at` only if the column still exists, so T1 can also be approved later and simply get a later timestamp.
-- **Ops:** the queue worker must run (`php artisan queue:work`) for code emails to arrive within 1 minute. The scheduler runs `sanctum:prune-expired` daily. Set `TERMS_VERSION`, `APP_LOCALE=it` and real SMTP in production. Set `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_PRIVACY_URL` in `mobile/.env`.
+- **Ops:** the queue worker must run (`php artisan queue:work`) for code emails to arrive within 1 minute. The scheduler runs `sanctum:prune-expired` daily. Set `AUTH_TERMS_VERSION`, `APP_LOCALE=it` and real SMTP in production. Set `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_PRIVACY_URL` in `mobile/.env`.
 - **Store review:** in-app deletion is reachable from both Profile and Verify email (Apple 5.1.1(v)).

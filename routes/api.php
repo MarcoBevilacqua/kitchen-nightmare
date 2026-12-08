@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -7,6 +8,11 @@ use Illuminate\Support\Facades\Route;
  * API routes for the mobile app. Every route is prefixed with /api/v1 and returns JSON.
  */
 Route::prefix('v1')->name('v1.')->group(function (): void {
+    // Guest routes.
+    Route::post('/auth/register', [RegisteredUserController::class, 'store'])
+        ->middleware('throttle:auth-guest')
+        ->name('auth.register');
+
     // Authenticated routes that stay open to unverified users (the Verify email screen needs them).
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/me', [ProfileController::class, 'show'])->name('me.show');

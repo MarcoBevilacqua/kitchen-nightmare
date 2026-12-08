@@ -98,6 +98,12 @@ export const strings = {
     submit: 'Cambia password',
     done: 'Password aggiornata.',
   },
+  confirmEmail: {
+    title: 'Conferma email',
+    sentTo: (email: string) =>
+      `Abbiamo inviato un codice a 6 cifre a ${email}. Inseriscilo per confermare il nuovo indirizzo.`,
+    submit: 'Conferma',
+  },
   changeEmail: {
     title: 'Cambia indirizzo email',
     submit: 'Invia codice',

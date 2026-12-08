@@ -1,98 +1,38 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, Stack } from 'expo-router';
-import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { ApiError } from '../api/client';
-import { ME_KEY, useSendVerificationCode, useVerifyEmail } from '../auth/hooks';
 import { useSession } from '../auth/SessionProvider';
 import { CodeField } from '../components/CodeField';
 import { FormMessage } from '../components/FormMessage';
 import { SubmitButton } from '../components/SubmitButton';
-import { useCountdown } from '../hooks/useCountdown';
+import { useCodeVerification } from '../hooks/useCodeVerification';
 import { strings } from '../i18n/it';
 
-/** Text for a refused code (422): the reason depends on `code_status`. */
-function codeErrorMessage(error: ApiError): string {
-  switch (error.codeStatus) {
-    case 'exhausted':
-      return strings.verifyEmail.exhaustedCode;
-    case 'expired':
-      return strings.verifyEmail.expiredCode;
-    default: {
-      const attempts = error.attemptsLeft;
-      return attempts === null
-        ? strings.verifyEmail.wrongCode
-        : `${strings.verifyEmail.wrongCode} ${strings.verifyEmail.attemptsLeft(attempts)}`;
-    }
-  }
-}
-
 export default function VerifyEmailScreen() {
-  const [code, setCode] = useState('');
   const { user, signOut } = useSession();
-  const queryClient = useQueryClient();
-  const verify = useVerifyEmail();
-  const resend = useSendVerificationCode();
-  const countdown = useCountdown();
-
-  // `error` is typed `ApiError | null` by the hooks; the checks below still guard against other thrown values.
-  const verifyError = verify.error instanceof ApiError ? verify.error : null;
-  const resendError = resend.error instanceof ApiError ? resend.error : null;
-
-  const codeError = verifyError?.isValidationError ? codeErrorMessage(verifyError) : null;
-  const verifyNetworkMessage = verifyError?.isNetworkError ? strings.common.networkError : null;
-  const resendNetworkMessage = resendError?.isNetworkError ? strings.common.networkError : null;
-  const throttleMessage =
-    resendError?.status === 429 && countdown.isRunning ? strings.throttle.tryAgainIn(countdown.secondsLeft) : null;
-  const sentMessage = resend.isSuccess ? strings.verifyEmail.codeSent : null;
-
-  function submit() {
-    if (verify.isPending || code.length !== 6) {
-      return;
-    }
-    verify.reset();
-    verify.mutate({ code });
-  }
-
-  function sendNewCode() {
-    if (resend.isPending || countdown.isRunning) {
-      return;
-    }
-    resend.reset();
-    resend.mutate(undefined, {
-      onSuccess: (response) => countdown.start(response.resend_available_in),
-      onError: (error) => {
-        if (error.status === 429) {
-          countdown.start(error.retryAfter ?? 60);
-        } else if (error.status === 409) {
-          // Already verified elsewhere: refetch the user, the route guards then show home.
-          void queryClient.invalidateQueries({ queryKey: ME_KEY });
-        }
-      },
-    });
-  }
+  const form = useCodeVerification();
+  const { countdown } = form;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
       <Stack.Screen options={{ title: strings.verifyEmail.title, headerShown: true }} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {user ? <Text style={styles.text}>{strings.verifyEmail.sentTo(user.email)}</Text> : null}
-        <CodeField label={strings.fields.code} value={code} onChangeText={setCode} error={codeError} />
-        <FormMessage message={verifyNetworkMessage} type="error" />
+        <CodeField label={strings.fields.code} value={form.code} onChangeText={form.setCode} error={form.codeError} />
+        <FormMessage message={form.verifyNetworkMessage} type="error" />
         <SubmitButton
           title={strings.verifyEmail.submit}
-          onPress={submit}
-          loading={verify.isPending}
-          disabled={code.length !== 6}
+          onPress={form.submit}
+          loading={form.isVerifying}
+          disabled={form.code.length !== 6}
         />
-        <FormMessage message={sentMessage} type="info" />
-        <FormMessage message={resendNetworkMessage} type="error" />
-        <FormMessage message={throttleMessage} type="error" />
+        <FormMessage message={form.sentMessage} type="info" />
+        <FormMessage message={form.resendNetworkMessage} type="error" />
+        <FormMessage message={form.throttleMessage} type="error" />
         <SubmitButton
           title={countdown.isRunning ? strings.verifyEmail.resendIn(countdown.secondsLeft) : strings.verifyEmail.resend}
-          onPress={sendNewCode}
-          loading={resend.isPending}
+          onPress={form.sendNewCode}
+          loading={form.isResending}
           disabled={countdown.isRunning}
         />
         <Link href="/change-email" style={styles.link}>

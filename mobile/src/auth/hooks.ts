@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Device from 'expo-device';
 
-import { getMe, login, register, sendVerificationCode, verifyEmail } from '../api/auth';
+import { changeEmail, getMe, login, register, sendVerificationCode, verifyEmail } from '../api/auth';
 import type { ApiError } from '../api/client';
 import type { User, VerificationCodeSentResponse } from '../api/types';
 import { useSession } from './SessionProvider';
@@ -85,5 +85,20 @@ export function useVerifyEmail() {
 export function useSendVerificationCode() {
   return useMutation<VerificationCodeSentResponse, ApiError, void>({
     mutationFn: () => sendVerificationCode(),
+  });
+}
+
+/**
+ * Change the email (`PUT /me/email`). The returned user replaces the `['me']` cache: an Unverified User gets the
+ * new `email`, a Verified User gets `pending_email` (the change is confirmed later with a code).
+ */
+export function useChangeEmail() {
+  const queryClient = useQueryClient();
+
+  return useMutation<User, ApiError, { email: string; current_password: string }>({
+    mutationFn: (payload) => changeEmail(payload),
+    onSuccess: (user) => {
+      queryClient.setQueryData(ME_KEY, user);
+    },
   });
 }

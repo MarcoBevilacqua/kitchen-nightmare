@@ -341,4 +341,28 @@ class ChangeEmailTest extends TestCase
         $this->assertSame(self::NEW_EMAIL, $user->fresh()->email);
         Notification::assertSentOnDemandTimes(VerificationCodeNotification::class, 1);
     }
+
+    /**
+     * Regression: the current address is not a "new address" (AC-25, AC-35). Without this, a Verified
+     * User would get a pending change to their own address, and both kinds of user could skip the resend cooldown.
+     */
+    public function test_ac35_current_address_is_rejected_as_new_address(): void
+    {
+        foreach ([true, false] as $isVerified) {
+            Notification::fake();
+            $factory = User::factory();
+            $user = ($isVerified ? $factory : $factory->unverified())->create();
+            Sanctum::actingAs($user);
+
+            $this->putJson(self::URL, $this->payload('  '.strtoupper($user->email).' '))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['email' => __('auth.email_unchanged')])
+                ->assertJsonMissingValidationErrors(['current_password']);
+
+            $fresh = $user->fresh();
+            $this->assertSame($user->email, $fresh?->email);
+            $this->assertNull($fresh?->pendingEmail());
+            $this->assertNoEmailSent();
+        }
+    }
 }

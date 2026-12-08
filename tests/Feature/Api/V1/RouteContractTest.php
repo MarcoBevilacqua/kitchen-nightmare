@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Route as RouteFacade;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * Spec 000, T14: the /api/v1 routes match the contract in plan section 4
+ * (method, URI, name, auth and verified middleware). The mobile app relies on these.
+ */
+class RouteContractTest extends TestCase
+{
+    /**
+     * @return array<string, array{string, string, string, list<string>}>
+     */
+    public static function contract(): array
+    {
+        $auth = ['auth:sanctum'];
+        $verified = ['auth:sanctum', 'verified'];
+
+        return [
+            'register' => ['POST', 'api/v1/auth/register', 'v1.auth.register', ['throttle:auth-guest']],
+            'login' => ['POST', 'api/v1/auth/login', 'v1.auth.login', []],
+            'logout' => ['POST', 'api/v1/auth/logout', 'v1.auth.logout', $auth],
+            'forgot password' => ['POST', 'api/v1/auth/forgot-password', 'v1.auth.password.forgot', ['throttle:auth-guest']],
+            'reset password' => ['POST', 'api/v1/auth/reset-password', 'v1.auth.password.reset', ['throttle:auth-guest']],
+            'show me' => ['GET', 'api/v1/me', 'v1.me.show', $auth],
+            'update me' => ['PATCH', 'api/v1/me', 'v1.me.update', $verified],
+            'delete me' => ['DELETE', 'api/v1/me', 'v1.me.destroy', $auth],
+            'change email' => ['PUT', 'api/v1/me/email', 'v1.me.email.update', $auth],
+            'change password' => ['PUT', 'api/v1/me/password', 'v1.me.password.update', $verified],
+            'send verification code' => ['POST', 'api/v1/email/verification-code', 'v1.email.verification-code.store', $auth],
+            'verify email' => ['POST', 'api/v1/email/verify', 'v1.email.verify', $auth],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $middleware
+     */
+    #[DataProvider('contract')]
+    public function test_route_matches_plan_contract(string $method, string $uri, string $name, array $middleware): void
+    {
+        $route = RouteFacade::getRoutes()->getByName($name);
+
+        $this->assertInstanceOf(Route::class, $route, "route {$name} exists");
+        $this->assertSame($uri, $route->uri());
+        $this->assertContains($method, $route->methods());
+
+        $routeMiddleware = $route->gatherMiddleware();
+        foreach ($middleware as $expected) {
+            $this->assertContains($expected, $routeMiddleware);
+        }
+
+        if (! in_array('verified', $middleware, true)) {
+            $this->assertNotContains('verified', $routeMiddleware, 'open to unverified users (AC-24)');
+        }
+        if ($middleware === [] || $middleware === ['throttle:auth-guest']) {
+            $this->assertNotContains('auth:sanctum', $routeMiddleware, 'guest route');
+        }
+    }
+
+    public function test_no_other_api_routes_exist(): void
+    {
+        $names = collect(RouteFacade::getRoutes()->getRoutes())
+            ->filter(fn (Route $route): bool => str_starts_with($route->uri(), 'api/'))
+            ->map(fn (Route $route): ?string => $route->getName())
+            ->sort()
+            ->values()
+            ->all();
+
+        $expected = collect(self::contract())->map(fn (array $row): string => $row[2])->sort()->values()->all();
+
+        $this->assertSame($expected, $names);
+    }
+}

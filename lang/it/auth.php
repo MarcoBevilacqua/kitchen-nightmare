@@ -13,6 +13,7 @@ return [
     'throttle' => 'Troppi tentativi. Riprova tra :seconds secondi.',
     'unverified' => 'Devi verificare il tuo indirizzo email.',
     'email_taken' => 'Questa email è già registrata.',
+    'email_unchanged' => 'Questa è già la tua email attuale.',
     'code_invalid' => 'Il codice non è corretto.',
     'code_exhausted' => 'Troppi tentativi errati. Richiedi un nuovo codice.',
     'code_expired' => 'Il codice è scaduto o non è più valido. Richiedi un nuovo codice.',

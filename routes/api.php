@@ -22,11 +22,11 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
 
     Route::post('/auth/forgot-password', [PasswordResetCodeController::class, 'store'])
         ->middleware('throttle:auth-guest')
-        ->name('auth.forgot-password');
+        ->name('auth.password.forgot');
 
     Route::post('/auth/reset-password', [NewPasswordController::class, 'store'])
         ->middleware('throttle:auth-guest')
-        ->name('auth.reset-password');
+        ->name('auth.password.reset');
 
     // The failure-only limiter lives inside the SignIn action.
     Route::post('/auth/login', [SessionController::class, 'store'])

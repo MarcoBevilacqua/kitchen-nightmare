@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { ApiError } from "../../api/client";
+import { formErrorMessage } from "../../api/errors";
 import { useLogin } from "../../auth/hooks";
 import { useSession } from "../../auth/SessionProvider";
 import { FormMessage } from "../../components/FormMessage";
@@ -47,9 +48,7 @@ export default function LoginScreen() {
     const emailError = apiError?.isValidationError
         ? strings.login.invalidCredentials
         : null;
-    const networkMessage = apiError?.isNetworkError
-        ? strings.common.networkError
-        : null;
+    const networkMessage = formErrorMessage(error);
     const throttleMessage =
         apiError?.status === 429 && countdown.isRunning
             ? strings.throttle.tryAgainIn(countdown.secondsLeft)

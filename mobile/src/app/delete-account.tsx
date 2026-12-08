@@ -2,6 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { formErrorMessage } from '../api/errors';
 import { useDeleteAccount } from '../auth/hooks';
 import { FormMessage } from '../components/FormMessage';
 import { PasswordField } from '../components/PasswordField';
@@ -15,7 +16,7 @@ export default function DeleteAccountScreen() {
 
   const error = remove.error;
   const passwordError = error?.isValidationError ? (error.errors.current_password?.[0] ?? null) : null;
-  const networkMessage = error?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(error);
 
   function submit() {
     if (remove.isPending) {
@@ -46,7 +47,12 @@ export default function DeleteAccountScreen() {
           error={passwordError}
         />
         <FormMessage message={networkMessage} type="error" />
-        <SubmitButton title={strings.deleteAccount.submit} onPress={submit} loading={remove.isPending} />
+        <SubmitButton
+          title={strings.deleteAccount.submit}
+          onPress={submit}
+          loading={remove.isPending}
+          variant="destructive"
+        />
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.cancel}>
           <Text style={styles.cancelText}>{strings.common.cancel}</Text>
         </Pressable>

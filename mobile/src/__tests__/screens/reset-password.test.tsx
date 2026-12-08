@@ -214,6 +214,21 @@ describe('AC-27 valid code and new password', () => {
     expect(screen).toHavePathname('/reset-password');
   });
 
+  it('AC-27 shows a generic message on a server error', async () => {
+    resetPassword.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openReset();
+
+    await submit();
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/reset-password');
+    expect(screen.getByLabelText(strings.fields.code).props.value).toBe(validForm.code);
+    expect(screen.getByLabelText(strings.fields.newPassword).props.value).toBe(validForm.password);
+    expect(screen.getByLabelText(strings.fields.confirmNewPassword).props.value).toBe(validForm.confirmation);
+    expect(submitButton()).toBeEnabled();
+    expect(tokenSet).not.toHaveBeenCalled();
+  });
+
   it('AC-27 a 429 shows how long to wait and disables the submit button', async () => {
     resetPassword.mockRejectedValue(new ApiError(429, 'Too Many Requests', {}, { retry_after: 2 }));
     await openReset();

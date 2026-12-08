@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { ApiError } from '../api/client';
+import { formErrorMessage } from '../api/errors';
 import { ME_KEY, useSendVerificationCode, useVerifyEmail } from '../auth/hooks';
 import { strings } from '../i18n/it';
 import { useCountdown } from './useCountdown';
@@ -47,8 +48,8 @@ export function useCodeVerification({ onVerified }: { onVerified?: () => void } 
   const resendError = resend.error instanceof ApiError ? resend.error : null;
 
   const codeError = verifyError?.isValidationError ? codeErrorMessage(verifyError) : null;
-  const verifyNetworkMessage = verifyError?.isNetworkError ? strings.common.networkError : null;
-  const resendNetworkMessage = resendError?.isNetworkError ? strings.common.networkError : null;
+  const verifyNetworkMessage = formErrorMessage(verify.error);
+  const resendNetworkMessage = formErrorMessage(resend.error);
   const throttleMessage =
     resendError?.status === 429 && countdown.isRunning ? strings.throttle.tryAgainIn(countdown.secondsLeft) : null;
   const sentMessage = resend.isSuccess ? strings.verifyEmail.codeSent : null;

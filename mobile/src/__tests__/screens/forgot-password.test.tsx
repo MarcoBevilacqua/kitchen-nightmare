@@ -168,6 +168,18 @@ describe('AC-26 forgot password screen', () => {
     expect(screen).toHavePathname('/forgot-password');
     expect(submitButton()).toBeEnabled();
   });
+
+  it('AC-26 shows a generic message on a server error', async () => {
+    forgotPassword.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openForgotPassword();
+
+    await submitEmail('mario@example.com');
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/forgot-password');
+    expect(screen.getByLabelText(strings.fields.email).props.value).toBe('mario@example.com');
+    expect(submitButton()).toBeEnabled();
+  });
 });
 
 describe('useForgotPassword', () => {

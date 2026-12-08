@@ -191,6 +191,28 @@ describe('AC-39 confirmed deletion', () => {
     expect(tokenClear).not.toHaveBeenCalled();
     expect(submitButton()).toBeEnabled();
   });
+
+  it('AC-39 shows a generic message on a server error', async () => {
+    deleteAccount.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openDeleteAccount();
+
+    await fillAndSubmit('segreta-123');
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/delete-account');
+    expect(screen.getByLabelText(strings.fields.currentPassword).props.value).toBe('segreta-123');
+    expect(tokenClear).not.toHaveBeenCalled();
+    expect(submitButton()).toBeEnabled();
+  });
+});
+
+describe('AC-38 destructive style', () => {
+  it('AC-38 the delete button is destructive', async () => {
+    await openDeleteAccount();
+
+    // SubmitButton `variant="destructive"` puts testID "submit-destructive" on the button (the Pressable).
+    expect(submitButton().props.testID).toBe('submit-destructive');
+  });
 });
 
 describe('AC-41 wrong password', () => {

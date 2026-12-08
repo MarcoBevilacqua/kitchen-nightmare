@@ -2,6 +2,7 @@ import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
+import { formErrorMessage } from '../../api/errors';
 import { useForgotPassword, useResetPassword } from '../../auth/hooks';
 import { CodeField } from '../../components/CodeField';
 import { FormMessage } from '../../components/FormMessage';
@@ -35,14 +36,14 @@ export default function ResetPasswordScreen() {
   const codeError = resetError && codeRefused ? codeErrorMessage(resetError) : null;
   const serverError = (field: string): string | null =>
     resetError?.isValidationError && !codeRefused ? (resetError.errors[field]?.[0] ?? null) : null;
-  const networkMessage = resetError?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(resetError);
   const submitThrottle =
     resetError?.status === 429 && submitCountdown.isRunning
       ? strings.throttle.tryAgainIn(submitCountdown.secondsLeft)
       : null;
 
   const resendError = resend.error;
-  const resendNetworkMessage = resendError?.isNetworkError ? strings.common.networkError : null;
+  const resendNetworkMessage = formErrorMessage(resendError);
   const resendThrottle =
     resendError?.status === 429 && resendCountdown.isRunning
       ? strings.throttle.tryAgainIn(resendCountdown.secondsLeft)

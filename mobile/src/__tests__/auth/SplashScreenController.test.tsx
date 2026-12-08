@@ -21,6 +21,7 @@ function sessionWith(status: ReturnType<typeof useSession>['status']): ReturnTyp
     signIn: jest.fn(),
     signOut: jest.fn(),
     endSession: jest.fn(),
+    retry: jest.fn(),
   };
 }
 

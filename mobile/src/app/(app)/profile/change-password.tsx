@@ -2,6 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 
+import { formErrorMessage } from '../../../api/errors';
 import { useChangePassword } from '../../../auth/hooks';
 import { FormMessage } from '../../../components/FormMessage';
 import { PasswordField } from '../../../components/PasswordField';
@@ -21,7 +22,7 @@ export default function ChangePasswordScreen() {
   const error = change.error;
   const serverError = (field: string): string | null =>
     error?.isValidationError ? (error.errors[field]?.[0] ?? null) : null;
-  const networkMessage = error?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(error);
 
   function submit() {
     if (change.isPending) {

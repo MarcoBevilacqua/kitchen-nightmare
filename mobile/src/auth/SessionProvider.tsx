@@ -10,12 +10,12 @@ import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { logout } from '../api/auth';
-import { setUnauthenticatedHandler } from '../api/client';
+import { ApiError, setUnauthenticatedHandler } from '../api/client';
 import type { NewSession, User } from '../api/types';
 import { ME_KEY, useMe } from './hooks';
 import { tokenStore } from './tokenStore';
 
-export type SessionStatus = 'loading' | 'guest' | 'unverified' | 'verified' | 'offline-unknown';
+export type SessionStatus = 'loading' | 'guest' | 'unverified' | 'verified' | 'offline-unknown' | 'error';
 export type SessionNotice = 'session-ended' | 'account-deleted';
 
 export type Session = {
@@ -26,6 +26,8 @@ export type Session = {
   signIn: (session: NewSession) => Promise<void>;
   signOut: () => Promise<void>;
   endSession: (notice: SessionNotice) => Promise<void>;
+  /** Asks `/me` again; used by the start-up error screen. */
+  retry: () => void;
 };
 
 // `null` is the default so `useSession` can detect a missing provider.
@@ -78,6 +80,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const { refetch } = me;
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
   const endSession = useCallback((next: SessionNotice) => clearSession(next), [clearSession]);
 
   const signOut = useCallback(async () => {
@@ -114,8 +121,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const user = typeof token === 'string' ? (me.data ?? null) : null;
 
   const value = useMemo<Session>(
-    () => ({ status, user, notice, signIn, signOut, endSession }),
-    [status, user, notice, signIn, signOut, endSession],
+    () => ({ status, user, notice, signIn, signOut, endSession, retry }),
+    [status, user, notice, signIn, signOut, endSession, retry],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
@@ -129,8 +136,15 @@ function deriveStatus(
   if (token === undefined) return 'loading';
   if (token === null) return 'guest';
   if (me.data) return me.data.email_verified ? 'verified' : 'unverified';
-  // A token is held but /me gave no user: unreachable server or paused while offline.
-  // The token is kept (a real 401 is handled by the unauthenticated handler instead).
-  if (me.error || me.fetchStatus === 'paused') return 'offline-unknown';
+  // A token is held but /me gave no user. The token is kept (a real 401 is handled by the unauthenticated
+  // handler instead). Server answered with 5xx or something unexpected: 'error' (the app offers a retry).
+  // Unreachable server (status 0) or paused while offline: 'offline-unknown'.
+  if (me.error) {
+    // `instanceof` narrows the error; any non-ApiError counts as unexpected.
+    const isNetwork = me.error instanceof ApiError && me.error.isNetworkError;
+    const is401 = me.error instanceof ApiError && me.error.isUnauthenticated;
+    return isNetwork || is401 ? 'offline-unknown' : 'error';
+  }
+  if (me.fetchStatus === 'paused') return 'offline-unknown';
   return 'loading';
 }

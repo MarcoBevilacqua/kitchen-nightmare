@@ -1,8 +1,9 @@
 import { Link, Stack } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { ApiError } from '../../api/client';
+import { formErrorMessage } from '../../api/errors';
 import { useRegister } from '../../auth/hooks';
 import { ConsentCheckbox } from '../../components/ConsentCheckbox';
 import { FormMessage } from '../../components/FormMessage';
@@ -10,6 +11,7 @@ import { PasswordField } from '../../components/PasswordField';
 import { PasswordRulesHint } from '../../components/PasswordRulesHint';
 import { SubmitButton } from '../../components/SubmitButton';
 import { TextField } from '../../components/TextField';
+import { useCountdown } from '../../hooks/useCountdown';
 import { strings } from '../../i18n/it';
 
 export default function RegisterScreen() {
@@ -21,6 +23,7 @@ export default function RegisterScreen() {
   // Errors found on the device before calling the API; cleared on every new attempt.
   const [clientErrors, setClientErrors] = useState<{ consent?: string; confirmation?: string }>({});
   const { mutate, isPending, error, reset } = useRegister();
+  const countdown = useCountdown();
 
   // `error` is `Error | null`; `instanceof` narrows it so the ApiError getters can be used.
   const apiError = error instanceof ApiError ? error : null;
@@ -30,10 +33,20 @@ export default function RegisterScreen() {
   // AC-3: the backend flags a taken email; show our own text and offer Sign in / Forgot password.
   const emailTaken = apiError?.emailTaken === true;
   const emailError = emailTaken ? strings.register.emailTaken : serverError('email');
-  const networkMessage = apiError?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(error);
+  const throttleMessage =
+    apiError?.status === 429 && countdown.isRunning ? strings.throttle.tryAgainIn(countdown.secondsLeft) : null;
+  const start = countdown.start;
+
+  // A 429 starts the wait. The effect runs once per new error object.
+  useEffect(() => {
+    if (apiError?.status === 429) {
+      start(apiError.retryAfter ?? 60);
+    }
+  }, [apiError, start]);
 
   function submit() {
-    if (isPending) {
+    if (isPending || countdown.isRunning) {
       return;
     }
     reset();
@@ -111,7 +124,13 @@ export default function RegisterScreen() {
           error={clientErrors.consent ?? serverError('terms_accepted')}
         />
         <FormMessage message={networkMessage} type="error" />
-        <SubmitButton title={strings.register.submit} onPress={submit} loading={isPending} />
+        <FormMessage message={throttleMessage} type="error" />
+        <SubmitButton
+          title={strings.register.submit}
+          onPress={submit}
+          loading={isPending}
+          disabled={countdown.isRunning}
+        />
         <Link href="/login" style={styles.link}>
           <Text>{strings.register.haveAccount}</Text>
         </Link>

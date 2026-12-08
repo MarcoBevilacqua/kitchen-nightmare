@@ -1,13 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { createQueryClient } from '../api/queryClient';
 import { SessionProvider, useSession } from '../auth/SessionProvider';
 import { SplashScreenController } from '../auth/SplashScreenController';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { strings } from '../i18n/it';
 import { setupOnlineManager } from '../network/online';
 
 // Keep the native splash screen up until SplashScreenController hides it.
@@ -50,7 +51,7 @@ export default function RootLayout() {
  * so no screen calls `router.replace` for auth. While `loading` every guard is false: the splash covers it.
  */
 function RootNavigator() {
-  const { status } = useSession();
+  const { status, retry } = useSession();
   // The splash screen covers the app while the stored token is checked: mount no navigator before the answer is
   // known, otherwise the router would redirect using a status that is about to change.
   const isLoading = status === 'loading';
@@ -66,6 +67,18 @@ function RootNavigator() {
 
   if (isLoading) {
     return null;
+  }
+
+  // Token held but /me failed on the server: show a retry instead of the navigator.
+  if (status === 'error') {
+    return (
+      <View style={styles.errorScreen}>
+        <Text style={styles.errorText}>{strings.common.serverError}</Text>
+        <Pressable accessibilityRole="button" onPress={retry} style={styles.retryButton}>
+          <Text style={styles.retryText}>{strings.common.retry}</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   return (
@@ -89,4 +102,17 @@ function RootNavigator() {
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  errorScreen: { alignItems: 'center', flex: 1, gap: 16, justifyContent: 'center', padding: 24 },
+  errorText: { fontSize: 16, textAlign: 'center' },
+  retryButton: {
+    alignItems: 'center',
+    backgroundColor: '#1a56b0',
+    borderRadius: 8,
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 24,
+  },
+  retryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+});

@@ -6,7 +6,8 @@ export const strings = {
   common: {
     appName: 'Kitchen Nightmare',
     loading: 'Caricamento…',
-    genericError: 'Qualcosa è andato storto. Riprova.',
+    serverError: 'Si è verificato un errore. Riprova.',
+    retry: 'Riprova',
     networkError: 'Impossibile raggiungere il server. Controlla la connessione.',
     offlineBanner: 'Sei offline. Alcune azioni non sono disponibili.',
     offlineReason: 'Sei offline: connettiti a internet per continuare.',

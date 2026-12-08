@@ -138,9 +138,22 @@ describe('AC-25 Unverified User corrects the address', () => {
     expect(screen).toHavePathname('/change-email');
     expect(submitButton()).toBeEnabled();
   });
+
+  it('AC-25 shows a generic message on a server error', async () => {
+    changeEmail.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openChangeEmail();
+
+    await fillAndSubmit('nuovo@example.com', 'segreta-123');
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/change-email');
+    expect(screen.getByLabelText(strings.fields.email).props.value).toBe('nuovo@example.com');
+    expect(screen.getByLabelText(strings.fields.currentPassword).props.value).toBe('segreta-123');
+    expect(submitButton()).toBeEnabled();
+  });
 });
 
-describe('AC-33 Verified User asks for a change', () => {
+describe('AC-33Verified User asks for a change', () => {
   it('AC-33 goes to the confirm-email screen, which shows the pending address', async () => {
     getMe.mockResolvedValue(verifiedUser());
     changeEmail.mockResolvedValue(verifiedUser({ pending_email: 'nuovo@example.com' }));

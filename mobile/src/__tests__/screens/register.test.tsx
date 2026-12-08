@@ -223,6 +223,52 @@ describe('AC-1 successful registration', () => {
     expect(tokenSet).not.toHaveBeenCalled();
     expect(screen).toHavePathname('/register');
   });
+
+  it('AC-1 shows a generic message on a server error', async () => {
+    register.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openRegister();
+
+    await fill();
+    await submit();
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen.getByLabelText(strings.fields.name).props.value).toBe(validForm.name);
+    expect(screen.getByLabelText(strings.fields.email).props.value).toBe(validForm.email);
+    expect(screen.getByLabelText(strings.fields.password).props.value).toBe(validForm.password);
+    expect(screen.getByRole('button', { name: strings.register.submit })).toBeEnabled();
+    expect(tokenSet).not.toHaveBeenCalled();
+    expect(screen).toHavePathname('/register');
+  });
+
+  describe('429 from the IP limiter', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('AC-1 a 429 shows the wait and re-enables at 0', async () => {
+      register.mockRejectedValue(new ApiError(429, 'Too Many Requests', {}, { retry_after: 3 }));
+      await openRegister();
+
+      await fill();
+      await submit();
+
+      expect(await screen.findByText(strings.throttle.tryAgainIn(3))).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: strings.register.submit })).toBeDisabled();
+      expect(screen.queryByText(strings.common.serverError)).not.toBeOnTheScreen();
+
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+      });
+
+      expect(screen.queryByText(strings.throttle.tryAgainIn(3))).not.toBeOnTheScreen();
+      expect(screen.queryByText(strings.throttle.tryAgainIn(1))).not.toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: strings.register.submit })).toBeEnabled();
+      expect(screen.getByLabelText(strings.fields.email).props.value).toBe(validForm.email);
+    });
+  });
 });
 
 describe('R8 consent links', () => {

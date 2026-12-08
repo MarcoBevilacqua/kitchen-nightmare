@@ -2,6 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 
+import { formErrorMessage } from '../api/errors';
 import { useChangeEmail } from '../auth/hooks';
 import { FormMessage } from '../components/FormMessage';
 import { PasswordField } from '../components/PasswordField';
@@ -21,7 +22,7 @@ export default function ChangeEmailScreen() {
   // Field messages come straight from the 422 body; `?.[0]` is the first message or undefined.
   const emailError = error?.isValidationError ? (error.errors.email?.[0] ?? null) : null;
   const passwordError = error?.isValidationError ? (error.errors.current_password?.[0] ?? null) : null;
-  const networkMessage = error?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(error);
   const throttleMessage =
     error?.status === 429 && countdown.isRunning ? strings.throttle.tryAgainIn(countdown.secondsLeft) : null;
 

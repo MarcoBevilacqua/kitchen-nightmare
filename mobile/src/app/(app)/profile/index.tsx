@@ -2,6 +2,7 @@ import { Link, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { formErrorMessage } from '../../../api/errors';
 import { useSession } from '../../../auth/SessionProvider';
 import { useUpdateName } from '../../../auth/hooks';
 import { FormMessage } from '../../../components/FormMessage';
@@ -21,7 +22,7 @@ export default function ProfileScreen() {
   }
 
   const nameError = update.error?.isValidationError ? (update.error.errors.name?.[0] ?? null) : null;
-  const networkMessage = update.error?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(update.error);
 
   function startEditing() {
     update.reset();

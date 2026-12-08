@@ -207,6 +207,18 @@ describe('AC-34 confirm the new address', () => {
 
     expect(await screen.findByText(strings.common.networkError)).toBeOnTheScreen();
   });
+
+  it('AC-34 shows a generic message on a server error', async () => {
+    verifyEmail.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openConfirmEmail();
+
+    await submitCode('654321');
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/profile/confirm-email');
+    expect(screen.getByLabelText(strings.fields.code).props.value).toBe('654321');
+    expect(submitButton()).toBeEnabled();
+  });
 });
 
 describe('AC-34 (AC-22) send a new code to the new address', () => {

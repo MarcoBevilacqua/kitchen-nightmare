@@ -245,6 +245,17 @@ describe('AC-20 wrong code', () => {
 
     expect(await screen.findByText(strings.common.networkError)).toBeOnTheScreen();
   });
+
+  it('AC-20 shows a generic message on a server error', async () => {
+    verifyEmail.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openVerifyEmail();
+
+    await submitCode('654321');
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen.getByLabelText(strings.fields.code).props.value).toBe('654321');
+    expect(submitButton()).toBeEnabled();
+  });
 });
 
 describe('AC-21 expired code', () => {

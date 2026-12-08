@@ -2,6 +2,7 @@ import { Link, router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
+import { formErrorMessage } from '../../api/errors';
 import { useForgotPassword } from '../../auth/hooks';
 import { FormMessage } from '../../components/FormMessage';
 import { SubmitButton } from '../../components/SubmitButton';
@@ -17,7 +18,7 @@ export default function ForgotPasswordScreen() {
 
   // 422: first message of the `email` field (Laravel shape `errors: { field: [messages] }`).
   const emailError = error?.isValidationError ? (error.errors.email?.[0] ?? null) : null;
-  const networkMessage = error?.isNetworkError ? strings.common.networkError : null;
+  const networkMessage = formErrorMessage(error);
   const throttleMessage =
     error?.status === 429 && countdown.isRunning ? strings.throttle.tryAgainIn(countdown.secondsLeft) : null;
 

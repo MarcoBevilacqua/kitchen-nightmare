@@ -171,6 +171,21 @@ describe('AC-36 valid change', () => {
     expect(submitButton()).toBeEnabled();
     expect(tokenClear).not.toHaveBeenCalled();
   });
+
+  it('AC-36 shows a generic message on a server error', async () => {
+    changePassword.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openChangePassword();
+
+    await submit();
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/profile/change-password');
+    expect(screen.getByLabelText(strings.fields.currentPassword).props.value).toBe('vecchia-password');
+    expect(screen.getByLabelText(strings.fields.newPassword).props.value).toBe('correct horse battery');
+    expect(screen.getByLabelText(strings.fields.confirmNewPassword).props.value).toBe('correct horse battery');
+    expect(submitButton()).toBeEnabled();
+    expect(tokenClear).not.toHaveBeenCalled();
+  });
 });
 
 describe('AC-37 refused input', () => {

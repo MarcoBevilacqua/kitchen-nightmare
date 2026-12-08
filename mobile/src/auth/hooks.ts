@@ -35,6 +35,8 @@ export function useMe({ enabled = true }: { enabled?: boolean } = {}) {
     queryKey: ME_KEY,
     queryFn: getMe,
     enabled,
+    // No background retries: a failure shows 'offline-unknown' or the retry screen (see SessionProvider) at once.
+    retry: false,
     // Fresh for 30 s: a user seeded by signIn() is not fetched again straight away.
     staleTime: 30_000,
   });

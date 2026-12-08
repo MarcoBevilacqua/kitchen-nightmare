@@ -189,6 +189,19 @@ describe('AC-7 wrong credentials', () => {
     expect(await screen.findByText(strings.common.networkError)).toBeOnTheScreen();
     expect(screen.queryByText(strings.login.invalidCredentials)).not.toBeOnTheScreen();
   });
+
+  it('AC-7 shows a generic message on a server error', async () => {
+    login.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openLogin();
+
+    await fillAndSubmit('mario@example.com', 'some-password');
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(screen.queryByText(strings.login.invalidCredentials)).not.toBeOnTheScreen();
+    expect(screen.getByLabelText(strings.fields.email).props.value).toBe('mario@example.com');
+    expect(screen.getByLabelText(strings.fields.password).props.value).toBe('some-password');
+    expect(screen.getByRole('button', { name: strings.login.submit })).toBeEnabled();
+  });
 });
 
 describe('AC-8 throttled sign-in', () => {

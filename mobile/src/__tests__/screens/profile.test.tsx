@@ -228,6 +228,19 @@ describe('AC-32 inline name edit', () => {
     expect(saveButton()).toBeEnabled();
   });
 
+  it('AC-32 shows a generic message on a server error', async () => {
+    updateName.mockRejectedValue(new ApiError(500, 'Server Error'));
+    await openProfile();
+    await startEditing();
+
+    await fireEvent.changeText(nameField(), 'Luigi Verdi');
+    await fireEvent.press(saveButton());
+
+    expect(await screen.findByText(strings.common.serverError)).toBeOnTheScreen();
+    expect(nameField().props.value).toBe('Luigi Verdi');
+    expect(saveButton()).toBeEnabled();
+  });
+
   it('AC-32 a rejected name leaves the current name unchanged after cancel', async () => {
     updateName.mockRejectedValue(nameError('Il nome è troppo lungo.'));
     await openProfile();

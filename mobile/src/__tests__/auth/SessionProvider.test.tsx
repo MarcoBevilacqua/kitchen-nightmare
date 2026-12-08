@@ -114,6 +114,39 @@ describe('start-up (AC-12)', () => {
     await waitFor(() => expect(result.current.status).toBe('offline-unknown'));
     expect(tokenClear).not.toHaveBeenCalled();
   });
+
+  it('AC-12 a server error (5xx) on /me gives status "error", keeps the token, and retry() refetches', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockRejectedValueOnce(new ApiError(500, 'Server Error'));
+    getMe.mockResolvedValueOnce(makeUser());
+
+    const { result } = await renderHook(() => useSession(), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.user).toBeNull();
+    expect(tokenClear).not.toHaveBeenCalled();
+    expect(getMe).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      result.current.retry();
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('verified'));
+    expect(getMe).toHaveBeenCalledTimes(2);
+    expect(result.current.user?.email).toBe('mario@example.com');
+    expect(tokenClear).not.toHaveBeenCalled();
+  });
+
+  it('AC-12 a network failure stays offline-unknown (not "error") even though retry() exists', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockRejectedValue(new ApiError(0, 'Network request failed'));
+
+    const { result } = await renderHook(() => useSession(), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe('offline-unknown'));
+    expect(result.current.status).not.toBe('error');
+    expect(typeof result.current.retry).toBe('function');
+  });
 });
 
 describe('ended Session (AC-13)', () => {

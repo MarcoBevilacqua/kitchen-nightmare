@@ -1,5 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { strings } from '../i18n/it';
+import { useIsOnline } from '../network/useIsOnline';
+
 type Props = {
   title: string;
   onPress: () => void;
@@ -11,7 +14,10 @@ type Props = {
 
 /** Primary button. While `loading` it is disabled (no double submission) and flagged busy. */
 export function SubmitButton({ title, onPress, loading = false, disabled = false, disabledReason }: Props) {
-  const isDisabled = disabled || loading;
+  const isOnline = useIsOnline();
+  // Offline always disables the button (AC-44); the screen's own reason wins over the generic one.
+  const isDisabled = disabled || loading || !isOnline;
+  const reason = !isOnline ? (disabledReason ?? strings.common.offlineReason) : disabled ? disabledReason : undefined;
 
   return (
     <View style={styles.container}>
@@ -25,7 +31,7 @@ export function SubmitButton({ title, onPress, loading = false, disabled = false
       >
         {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.title}>{title}</Text>}
       </Pressable>
-      {disabled && disabledReason ? <Text style={styles.reason}>{disabledReason}</Text> : null}
+      {reason ? <Text style={styles.reason}>{reason}</Text> : null}
     </View>
   );
 }

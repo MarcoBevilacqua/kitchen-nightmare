@@ -1,14 +1,21 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { createQueryClient } from '../api/queryClient';
 import { SessionProvider, useSession } from '../auth/SessionProvider';
 import { SplashScreenController } from '../auth/SplashScreenController';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { setupOnlineManager } from '../network/online';
 
 // Keep the native splash screen up until SplashScreenController hides it.
 void SplashScreen.preventAutoHideAsync();
+
+// Module level (not an effect): runs exactly once per app launch, before any screen renders, so the first
+// network state is already on its way. An effect would re-run on remounts and in React strict mode.
+setupOnlineManager();
 
 /**
  * Root layout: theme, TanStack Query client (server-state cache) and the session.
@@ -24,7 +31,13 @@ export default function RootLayout() {
       <SessionProvider>
         <SplashScreenController />
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <RootNavigator />
+          {/* SafeAreaView keeps the banner below the status bar/notch; the navigator fills the rest. */}
+          <SafeAreaView edges={['top']} style={styles.root}>
+            <OfflineBanner />
+            <View style={styles.root}>
+              <RootNavigator />
+            </View>
+          </SafeAreaView>
         </ThemeProvider>
       </SessionProvider>
     </QueryClientProvider>
@@ -73,3 +86,5 @@ function RootNavigator() {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

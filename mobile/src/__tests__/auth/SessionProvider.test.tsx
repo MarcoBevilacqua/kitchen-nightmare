@@ -73,11 +73,15 @@ beforeEach(() => {
 describe('start-up (AC-12)', () => {
   it('AC-12 stays loading, then is verified when the stored token is accepted by /me', async () => {
     tokenGet.mockResolvedValue('stored-token');
-    getMe.mockResolvedValue(makeUser());
+    // Hold /me until after the first assertion: `await renderHook` flushes promises, so an
+    // already-resolved getMe could finish before we look at the loading state.
+    let answerMe: (user: ReturnType<typeof makeUser>) => void = () => {};
+    getMe.mockReturnValue(new Promise((resolve) => (answerMe = resolve)));
 
     const { result } = await renderHook(() => useSession(), { wrapper });
 
     expect(result.current.status).toBe('loading');
+    await act(async () => answerMe(makeUser()));
     await waitFor(() => expect(result.current.status).toBe('verified'));
     expect(result.current.user?.email).toBe('mario@example.com');
     expect(result.current.notice).toBeNull();

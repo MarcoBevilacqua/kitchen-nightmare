@@ -53,7 +53,7 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
   - test: `src/__tests__/navigation.test.tsx` (`renderRouter`) › AC-12, AC-15, AC-23; `src/__tests__/auth/SessionProvider.test.tsx` › AC-13, AC-46
 - [x] T18 [mobile] Form components and strings: `src/i18n/it.ts`, `TextField`, `PasswordField`, `PasswordRulesHint`, `CodeField`, `ConsentCheckbox`, `SubmitButton`, `FormMessage`, `useCountdown`. Accessible labels, announced errors, autofill props. (R12, R13, UX notes)
   - test: `src/__tests__/components/*.test.tsx` (label present, error announced and not colour-only, show/hide toggle, code field accepts a pasted 6-digit code, countdown ticks)
-- [ ] T19 [mobile] Offline: `src/network/online.ts` (`onlineManager` + `addNetworkStateListener`), `useIsOnline`, `OfflineBanner` in the root layout, `SubmitButton` disabled offline with the reason shown. (AC-44, AC-45)
+- [x] T19 [mobile] Offline: `src/network/online.ts` (`onlineManager` + `addNetworkStateListener`), `useIsOnline`, `OfflineBanner` in the root layout, `SubmitButton` disabled offline with the reason shown. (AC-44, AC-45)
   - test: `src/__tests__/offline.test.tsx › AC-44 …`, `› AC-45 …` (mock `expo-network`)
 - [ ] T20 [mobile] Login screen `src/app/(auth)/login.tsx` + `useLogin`: notices for session ended and account deleted. (AC-6, AC-7, AC-8, AC-13, AC-15)
   - test: `src/__tests__/screens/login.test.tsx › AC-7, AC-8, AC-15`; `navigation.test.tsx › AC-6`

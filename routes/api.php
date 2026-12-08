@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Auth\EmailVerificationCodeController;
+use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -22,6 +24,8 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/me', [ProfileController::class, 'show'])->name('me.show');
         Route::post('/auth/logout', [SessionController::class, 'destroy'])->name('auth.logout');
+        Route::post('/email/verification-code', [EmailVerificationCodeController::class, 'store'])->name('email.verification-code.store');
+        Route::post('/email/verify', [EmailVerificationController::class, 'store'])->name('email.verify');
     });
 
     // Home of specs 001-003: authenticated and verified users only.

@@ -22,8 +22,8 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
-            // Filled once the email-change flow exists (AC-33).
-            'pending_email' => null,
+            // Address awaiting confirmation (AC-33).
+            'pending_email' => $this->pendingEmail(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

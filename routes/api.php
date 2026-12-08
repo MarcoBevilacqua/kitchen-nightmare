@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\EmailVerificationCodeController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
+use App\Http\Controllers\Api\V1\EmailController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,7 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
         Route::post('/auth/logout', [SessionController::class, 'destroy'])->name('auth.logout');
         Route::post('/email/verification-code', [EmailVerificationCodeController::class, 'store'])->name('email.verification-code.store');
         Route::post('/email/verify', [EmailVerificationController::class, 'store'])->name('email.verify');
+        Route::put('/me/email', [EmailController::class, 'update'])->name('me.email.update');
     });
 
     // Home of specs 001-003: authenticated and verified users only.

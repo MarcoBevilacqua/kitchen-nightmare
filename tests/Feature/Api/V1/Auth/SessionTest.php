@@ -4,10 +4,11 @@ namespace Tests\Feature\Api\V1\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
 /**
- * Spec 000, AC-11 and AC-12: bearer-token sessions and GET /api/v1/me.
+ * Spec 000, AC-11, AC-12 and AC-14: bearer-token sessions and GET /api/v1/me.
  */
 class SessionTest extends TestCase
 {
@@ -68,5 +69,41 @@ class SessionTest extends TestCase
     public function test_ac12_sanctum_accepts_bearer_tokens_only(): void
     {
         $this->assertSame([], config('sanctum.guard'));
+    }
+
+    private function signIn(): string
+    {
+        User::factory()->create(['email' => 'mario@example.it']);
+
+        return $this->postJson('/api/v1/auth/login', [
+            'email' => 'mario@example.it',
+            'password' => 'password',
+            'device_name' => 'Pixel 8',
+        ])->assertOk()->json('data.token');
+    }
+
+    public function test_ac14_token_is_refused_30_days_after_sign_in_even_if_used(): void
+    {
+        $token = $this->signIn();
+
+        $this->travel(29)->days();
+        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/v1/me')->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->travel(1)->days();
+        $this->travel(1)->minutes();
+        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_ac14_using_the_token_does_not_extend_it(): void
+    {
+        $token = $this->signIn();
+        $before = PersonalAccessToken::query()->firstOrFail()->expires_at;
+
+        $this->travel(10)->days();
+        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/v1/me')->assertOk();
+
+        $after = PersonalAccessToken::query()->firstOrFail()->expires_at;
+        $this->assertTrue($before->equalTo($after));
     }
 }

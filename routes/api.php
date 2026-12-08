@@ -21,6 +21,7 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     // Authenticated routes that stay open to unverified users (the Verify email screen needs them).
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/me', [ProfileController::class, 'show'])->name('me.show');
+        Route::post('/auth/logout', [SessionController::class, 'destroy'])->name('auth.logout');
     });
 
     // Home of specs 001-003: authenticated and verified users only.

@@ -6,7 +6,11 @@ use App\Actions\Auth\SignIn;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Resources\Api\V1\NewSessionResource;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class SessionController extends Controller
 {
@@ -23,5 +27,20 @@ class SessionController extends Controller
         );
 
         return (new NewSessionResource($session))->response();
+    }
+
+    /**
+     * Sign out on this device only: deletes the token used for this request (AC-16).
+     */
+    public function destroy(Request $request): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        /** @var PersonalAccessToken $token */
+        $token = $user->currentAccessToken();
+        $token->delete();
+
+        return response()->noContent();
     }
 }

@@ -45,7 +45,7 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
 
 ## Mobile app
 
-- [ ] T15 [mobile] **Approved by user 2026-12-07 (new dependency).** `cd mobile && npx expo install expo-network`. Add `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_PRIVACY_URL` to `mobile/.env.example` and `src/config/legal.ts`. (AC-44, AC-45, R8)
+- [x] T15 [mobile] **Approved by user 2026-12-07 (new dependency).** `cd mobile && npx expo install expo-network`. Add `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_PRIVACY_URL` to `mobile/.env.example` and `src/config/legal.ts`. (AC-44, AC-45, R8)
   - test: `npm run typecheck` and `npx expo-doctor` clean
 - [ ] T16 [mobile] API layer: extend `src/api/client.ts` (token from `tokenStore`, `setUnauthenticatedHandler` only when a token was sent, network error → `ApiError(0)`, `data`/`retryAfter`/`codeStatus`/`attemptsLeft`/`emailTaken` getters); `src/api/types.ts` mirroring plan §4; `src/api/auth.ts` endpoint functions; `src/auth/tokenStore.ts` (expo-secure-store). (AC-11, AC-13)
   - test: `src/api/client.test.ts › AC-11 a 401 on a request with a token calls the unauthenticated handler` (+ network error, 422 code error, 429 retry_after); `src/__tests__/auth/tokenStore.test.ts`

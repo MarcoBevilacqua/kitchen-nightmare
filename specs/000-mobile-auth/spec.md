@@ -1,7 +1,7 @@
 ---
 id: 000
 title: Mobile app authentication
-status: in-progress             # draft | approved | planned | in-progress | done | rejected
+status: done                    # draft | approved | planned | in-progress | done | rejected
 owner: TBD
 created: 2026-12-07
 updated: 2026-12-08
@@ -199,3 +199,4 @@ None. Q1–Q24 were clarified with the user on 2026-12-07:
 - 2026-12-07: Approved by user.
 - 2026-12-07: Planned (plan.md, tasks.md); plan awaiting user approval, incl. Fortify/2FA/passkeys removal and expo-network.
 - 2026-12-08: After /spec-verify (review.md), with the user: AC-28 and R7 — password reset answers every rejected code with one neutral message and no attempts left (R7 wins over showing attempts); R7 also covers response times. R2 and AC-25 — the 60-second limit on Verification codes is per User, also for a corrected address; the app shows the wait. AC-34 — a pending email change survives an expired or exhausted code, and a new code can be requested for it. AC-25 and AC-35 — the current address is not accepted as a new address. UX — unexpected server errors get a generic message, and a failed start-up check offers a retry.
+- 2026-12-08: Verified (review.md, Review 2 + resolution); status done.

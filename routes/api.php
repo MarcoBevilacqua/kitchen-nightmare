@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
+use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,10 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     Route::post('/auth/register', [RegisteredUserController::class, 'store'])
         ->middleware('throttle:auth-guest')
         ->name('auth.register');
+
+    // The failure-only limiter lives inside the SignIn action.
+    Route::post('/auth/login', [SessionController::class, 'store'])
+        ->name('auth.login');
 
     // Authenticated routes that stay open to unverified users (the Verify email screen needs them).
     Route::middleware('auth:sanctum')->group(function (): void {

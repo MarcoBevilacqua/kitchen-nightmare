@@ -1,22 +1,75 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { useState } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { createQueryClient } from '../api/queryClient';
+import { SessionProvider, useSession } from '../auth/SessionProvider';
+import { SplashScreenController } from '../auth/SplashScreenController';
+
+// Keep the native splash screen up until SplashScreenController hides it.
+void SplashScreen.preventAutoHideAsync();
+
 /**
- * Root layout: wraps every screen with the theme and the TanStack Query client
- * (server-state cache, comparable to a per-session cache of API responses).
+ * Root layout: theme, TanStack Query client (server-state cache) and the session.
  */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  // useState with an initializer creates the client once per app launch, not on every render.
-  const [queryClient] = useState(() => new QueryClient());
+  // One QueryClient for the whole app launch: it owns the cache, so a second instance would mean two caches.
+  // useState with an initializer creates it once and keeps it across re-renders.
+  const [queryClient] = useState(createQueryClient);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack />
-      </ThemeProvider>
+      <SessionProvider>
+        <SplashScreenController />
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <RootNavigator />
+        </ThemeProvider>
+      </SessionProvider>
     </QueryClientProvider>
+  );
+}
+
+/**
+ * `Stack.Protected` registers its screens only while `guard` is true. When the session status changes the
+ * router drops the screens that just became unavailable and redirects (e.g. to /login after sign-out),
+ * so no screen calls `router.replace` for auth. While `loading` every guard is false: the splash covers it.
+ */
+function RootNavigator() {
+  const { status } = useSession();
+  // The splash screen covers the app while the stored token is checked: mount no navigator before the answer is
+  // known, otherwise the router would redirect using a status that is about to change.
+  const isLoading = status === 'loading';
+  const isGuest = status === 'guest';
+  const isUnverified = status === 'unverified';
+  const isVerified = status === 'verified';
+  // offline-unknown: a token is held but /me is unreachable, so the app shell opens (no data).
+  const showsApp = isVerified || status === 'offline-unknown';
+
+  // `redirectTo` says where to send someone who opens a screen their status does not allow. Without it the router
+  // picks the first accessible screen, which for an Unverified User would be Change email.
+  const appRedirect = isUnverified ? '/verify-email' : '/login';
+
+  if (isLoading) {
+    return null;
+  }
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={isGuest}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={isUnverified}>
+        <Stack.Screen name="verify-email" />
+      </Stack.Protected>
+      <Stack.Protected guard={showsApp} redirectTo={appRedirect}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={isUnverified || isVerified}>
+        <Stack.Screen name="change-email" />
+        <Stack.Screen name="delete-account" />
+      </Stack.Protected>
+    </Stack>
   );
 }

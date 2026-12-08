@@ -1,0 +1,165 @@
+/**
+ * Spec 000, T17: route guards, using the real route tree in `src/app` (expo-router `renderRouter`).
+ * Pathnames are asserted, not screen text, because route groups like (auth) and (app) are not part of the URL
+ * and the placeholder screens will be replaced by later tasks.
+ * Expected URLs: home `/`, Login `/login`, Verify email `/verify-email`.
+ */
+import { onlineManager } from '@tanstack/react-query';
+import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+
+import * as authApi from '../api/auth';
+import { ApiError, setUnauthenticatedHandler } from '../api/client';
+import type { User } from '../api/types';
+import { tokenStore } from '../auth/tokenStore';
+
+jest.mock('../api/auth');
+jest.mock('../auth/tokenStore', () => ({
+  tokenStore: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
+}));
+jest.mock('../api/client', () => ({
+  ...jest.requireActual('../api/client'),
+  setUnauthenticatedHandler: jest.fn(),
+}));
+
+const getMe = jest.mocked(authApi.getMe);
+const tokenGet = jest.mocked(tokenStore.get);
+const tokenClear = jest.mocked(tokenStore.clear);
+const registerHandler = jest.mocked(setUnauthenticatedHandler);
+
+const APP_DIR = 'src/app';
+
+function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: 1,
+    name: 'Mario',
+    email: 'mario@example.com',
+    email_verified: true,
+    email_verified_at: '2026-01-01T00:00:00Z',
+    pending_email: null,
+    created_at: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+const unverifiedUser = () => makeUser({ email_verified: false, email_verified_at: null });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  onlineManager.setOnline(true);
+  tokenGet.mockResolvedValue(null);
+  tokenClear.mockResolvedValue(undefined);
+});
+
+describe('Guest', () => {
+  it('AC-15 a Guest who opens the app lands on the Login screen', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() => expect(screen).toHavePathname('/login'));
+    expect(getMe).not.toHaveBeenCalled();
+  });
+
+  it('AC-15 a Guest cannot reach the verify-email screen', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/verify-email' });
+
+    await waitFor(() => expect(screen).toHavePathname('/login'));
+  });
+});
+
+describe('stored Session', () => {
+  it('AC-12 a stored valid token opens home without asking for credentials', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockResolvedValue(makeUser());
+
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(getMe).toHaveBeenCalled();
+  });
+
+  it('AC-12 a stored valid token of an Unverified User opens Verify email', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockResolvedValue(unverifiedUser());
+
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() => expect(screen).toHavePathname('/verify-email'));
+  });
+
+  it('AC-12 with a token but no connection at start-up the app shell opens and the token is kept', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockRejectedValue(new ApiError(0, 'Network request failed'));
+
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(tokenClear).not.toHaveBeenCalled();
+  });
+});
+
+describe('Unverified User', () => {
+  it('AC-23 cannot reach the app screens: navigating home sends them back to Verify email', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockResolvedValue(unverifiedUser());
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+    await waitFor(() => expect(screen).toHavePathname('/verify-email'));
+
+    await act(async () => {
+      router.navigate('/');
+    });
+
+    await waitFor(() => expect(screen).toHavePathname('/verify-email'));
+  });
+
+  it('AC-24 can open Change email and Delete account from the unverified state', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockResolvedValue(unverifiedUser());
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+    await waitFor(() => expect(screen).toHavePathname('/verify-email'));
+
+    await act(async () => {
+      router.navigate('/change-email');
+    });
+    await waitFor(() => expect(screen).toHavePathname('/change-email'));
+
+    await act(async () => {
+      router.navigate('/delete-account');
+    });
+    await waitFor(() => expect(screen).toHavePathname('/delete-account'));
+  });
+});
+
+describe('Verified User', () => {
+  it('AC-23 a Verified User cannot open the verify-email screen', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockResolvedValue(makeUser());
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+    await waitFor(() => expect(screen).toHavePathname('/'));
+
+    await act(async () => {
+      router.navigate('/verify-email');
+    });
+
+    await waitFor(() => expect(screen).toHavePathname('/'));
+  });
+});
+
+describe('ended Session', () => {
+  it('AC-13 a 401 while signed in returns to Login and forgets the token', async () => {
+    tokenGet.mockResolvedValue('stored-token');
+    getMe.mockResolvedValue(makeUser());
+    await renderRouter(APP_DIR, { initialUrl: '/' });
+    await waitFor(() => expect(screen).toHavePathname('/'));
+
+    const handler = registerHandler.mock.calls.map(([fn]) => fn).filter((fn) => fn !== null).at(-1);
+    expect(handler).toBeDefined();
+    await act(async () => {
+      handler?.();
+    });
+
+    await waitFor(() => expect(screen).toHavePathname('/login'));
+    expect(tokenClear).toHaveBeenCalled();
+  });
+});

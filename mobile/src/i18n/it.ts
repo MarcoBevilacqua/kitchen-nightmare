@@ -60,7 +60,7 @@ export const strings = {
     submit: 'Accedi',
     createAccount: 'Crea un account',
     forgotPassword: 'Password dimenticata?',
-    invalidCredentials: 'Credenziali non valide.',
+    invalidCredentials: 'Email o password non corretti.',
   },
   register: {
     title: 'Crea account',

@@ -70,7 +70,9 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={isGuest}>
+      {/* redirectTo: after a sign-in this group disappears while Login is open; without it the router would pick
+          the first accessible screen (Change email) instead of Verify email or home. */}
+      <Stack.Protected guard={isGuest} redirectTo={isUnverified ? '/verify-email' : '/'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       <Stack.Protected guard={isUnverified}>

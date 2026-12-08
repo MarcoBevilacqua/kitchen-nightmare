@@ -8,7 +8,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'failed' => 'Le credenziali fornite non sono corrette.',
+    'failed' => 'Email o password non corretti.',
     'password' => 'La password fornita non è corretta.',
     'throttle' => 'Troppi tentativi. Riprova tra :seconds secondi.',
     'unverified' => 'Devi verificare il tuo indirizzo email.',

@@ -5,18 +5,20 @@
  * Expected URLs: home `/`, Login `/login`, Verify email `/verify-email`.
  */
 import { onlineManager } from '@tanstack/react-query';
-import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 
 import * as authApi from '../api/auth';
 import { ApiError, setUnauthenticatedHandler } from '../api/client';
 import type { User } from '../api/types';
 import { tokenStore } from '../auth/tokenStore';
+import { strings } from '../i18n/it';
 
 jest.mock('../api/auth');
 jest.mock('../auth/tokenStore', () => ({
   tokenStore: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));
+jest.mock('expo-device', () => ({ modelName: 'Pixel 9' }));
 jest.mock('../api/client', () => ({
   ...jest.requireActual('../api/client'),
   setUnauthenticatedHandler: jest.fn(),
@@ -25,6 +27,8 @@ jest.mock('../api/client', () => ({
 const getMe = jest.mocked(authApi.getMe);
 const tokenGet = jest.mocked(tokenStore.get);
 const tokenClear = jest.mocked(tokenStore.clear);
+const tokenSet = jest.mocked(tokenStore.set);
+const login = jest.mocked(authApi.login);
 const registerHandler = jest.mocked(setUnauthenticatedHandler);
 
 const APP_DIR = 'src/app';
@@ -49,6 +53,7 @@ beforeEach(() => {
   onlineManager.setOnline(true);
   tokenGet.mockResolvedValue(null);
   tokenClear.mockResolvedValue(undefined);
+  tokenSet.mockResolvedValue(undefined);
 });
 
 describe('Guest', () => {
@@ -161,5 +166,35 @@ describe('ended Session', () => {
 
     await waitFor(() => expect(screen).toHavePathname('/login'));
     expect(tokenClear).toHaveBeenCalled();
+  });
+});
+
+describe('sign-in', () => {
+  async function signInWith(user: User) {
+    login.mockResolvedValue({ token: 'new-token', expires_at: '2027-01-01T00:00:00Z', user });
+    await renderRouter(APP_DIR, { initialUrl: '/login' });
+    await waitFor(() => expect(screen).toHavePathname('/login'));
+    await fireEvent.changeText(screen.getByLabelText(strings.fields.email), 'mario@example.com');
+    await fireEvent.changeText(screen.getByLabelText(strings.fields.password), 'correct-password');
+    await fireEvent.press(screen.getByRole('button', { name: strings.login.submit }));
+  }
+
+  it('AC-6 a Verified User signs in with email, password and device name and lands on home', async () => {
+    await signInWith(makeUser());
+
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(login).toHaveBeenCalledWith({
+      email: 'mario@example.com',
+      password: 'correct-password',
+      device_name: 'Pixel 9',
+    });
+    expect(tokenSet).toHaveBeenCalledWith('new-token');
+  });
+
+  it('AC-6 an Unverified User signs in and lands on Verify email', async () => {
+    await signInWith(unverifiedUser());
+
+    await waitFor(() => expect(screen).toHavePathname('/verify-email'));
+    expect(tokenSet).toHaveBeenCalledWith('new-token');
   });
 });

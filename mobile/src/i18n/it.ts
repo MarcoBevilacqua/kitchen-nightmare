@@ -88,10 +88,12 @@ export const strings = {
     title: 'Password dimenticata',
     submit: 'Invia codice',
     sent: 'Se l’indirizzo è registrato, riceverai un codice via email.',
+    backToLogin: 'Torna ad accedere',
   },
   resetPassword: {
     title: 'Imposta una nuova password',
     submit: 'Imposta password',
+    backToLogin: 'Torna ad accedere',
   },
   changePassword: {
     title: 'Cambia password',

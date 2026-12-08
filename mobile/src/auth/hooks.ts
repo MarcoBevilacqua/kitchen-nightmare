@@ -2,9 +2,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Device from 'expo-device';
 
-import { changeEmail, getMe, login, register, sendVerificationCode, verifyEmail } from '../api/auth';
+import {
+  changeEmail,
+  forgotPassword,
+  getMe,
+  login,
+  register,
+  resetPassword,
+  sendVerificationCode,
+  verifyEmail,
+} from '../api/auth';
 import type { ApiError } from '../api/client';
-import type { User, VerificationCodeSentResponse } from '../api/types';
+import type { MessageResponse, User, VerificationCodeSentResponse } from '../api/types';
 import { useSession } from './SessionProvider';
 
 /** The backend creates one token per device and names it; fall back when the model is unknown. */
@@ -60,6 +69,32 @@ export function useRegister() {
       terms_accepted: boolean;
     }) => {
       const session = await register({ ...input, device_name: deviceName() });
+      await signIn(session);
+    },
+  });
+}
+
+/**
+ * Ask for a password reset code (`POST /auth/forgot-password`). Also used to send a new code from the Set new
+ * password screen. The server text is never shown (R7): the screens use their own neutral message.
+ */
+export function useForgotPassword() {
+  return useMutation<MessageResponse, ApiError, { email: string }>({
+    mutationFn: ({ email }) => forgotPassword({ email }),
+  });
+}
+
+/** Set a new password with the emailed code (`POST /auth/reset-password`), then start the Session like login. */
+export function useResetPassword() {
+  const { signIn } = useSession();
+
+  return useMutation<
+    void,
+    ApiError,
+    { email: string; code: string; password: string; password_confirmation: string }
+  >({
+    mutationFn: async (input) => {
+      const session = await resetPassword({ ...input, device_name: deviceName() });
       await signIn(session);
     },
   });

@@ -8,7 +8,7 @@ import { strings } from '../i18n/it';
 import { useCountdown } from './useCountdown';
 
 /** Text for a refused code (422): the reason depends on `code_status`; a refused address shows the server text. */
-function codeErrorMessage(error: ApiError): string {
+export function codeErrorMessage(error: ApiError): string {
   switch (error.codeStatus) {
     case 'exhausted':
       return strings.verifyEmail.exhaustedCode;

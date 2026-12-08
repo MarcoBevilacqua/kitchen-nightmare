@@ -63,7 +63,7 @@ Backend tests live in `tests/Feature/Api/V1/Auth/` unless stated otherwise. Mobi
   - test: `src/__tests__/screens/verify-email.test.tsx › AC-19 … AC-24`
 - [x] T23 [mobile] Change email `src/app/change-email.tsx` + confirm `src/app/(app)/profile/confirm-email.tsx` + `useChangeEmail`. (AC-25, AC-33, AC-34, AC-35)
   - test: `src/__tests__/screens/change-email.test.tsx › AC-25, AC-33, AC-35`; `confirm-email.test.tsx › AC-34`
-- [ ] T24 [mobile] Forgot password `src/app/(auth)/forgot-password.tsx` and Set new password `src/app/(auth)/reset-password.tsx` + `useForgotPassword`, `useResetPassword`. (AC-26, AC-27, AC-28, AC-29, AC-30)
+- [x] T24 [mobile] Forgot password `src/app/(auth)/forgot-password.tsx` and Set new password `src/app/(auth)/reset-password.tsx` + `useForgotPassword`, `useResetPassword`. (AC-26, AC-27, AC-28, AC-29, AC-30)
   - test: `src/__tests__/screens/forgot-password.test.tsx › AC-26`; `reset-password.test.tsx › AC-27, AC-28, AC-29`
 - [ ] T25 [mobile] Profile `src/app/(app)/profile/index.tsx` + `useUpdateName` (inline name edit, pending email notice, sign out). (AC-16, AC-31, AC-32, AC-46)
   - test: `src/__tests__/screens/profile.test.tsx › AC-16, AC-31, AC-32`

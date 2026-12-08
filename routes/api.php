@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Auth\PasswordResetCodeController;
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\EmailController;
+use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,7 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     // Authenticated routes that stay open to unverified users (the Verify email screen needs them).
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/me', [ProfileController::class, 'show'])->name('me.show');
+        Route::delete('/me', [ProfileController::class, 'destroy'])->name('me.destroy');
         Route::post('/auth/logout', [SessionController::class, 'destroy'])->name('auth.logout');
         Route::post('/email/verification-code', [EmailVerificationCodeController::class, 'store'])->name('email.verification-code.store');
         Route::post('/email/verify', [EmailVerificationController::class, 'store'])->name('email.verify');
@@ -43,5 +45,6 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     // Home of specs 001-003: authenticated and verified users only.
     Route::middleware(['auth:sanctum', 'verified'])->group(function (): void {
         Route::patch('/me', [ProfileController::class, 'update'])->name('me.update');
+        Route::put('/me/password', [PasswordController::class, 'update'])->name('me.password.update');
     });
 });

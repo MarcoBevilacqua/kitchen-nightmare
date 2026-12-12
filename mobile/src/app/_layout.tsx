@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, SplashScreen, Stack, type Theme, ThemeProvider } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { createQueryClient } from '../api/queryClient';
@@ -10,6 +10,7 @@ import { SplashScreenController } from '../auth/SplashScreenController';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { strings } from '../i18n/it';
 import { setupOnlineManager } from '../network/online';
+import { darkColors, useThemeColors } from '../theme/colors';
 
 // Keep the native splash screen up until SplashScreenController hides it.
 void SplashScreen.preventAutoHideAsync();
@@ -22,7 +23,20 @@ setupOnlineManager();
  * Root layout: theme, TanStack Query client (server-state cache) and the session.
  */
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const colors = useThemeColors();
+  // The navigation theme (headers, screen background) is built from our palette so it never disagrees with the screens.
+  const navigationTheme: Theme = {
+    dark: colors === darkColors,
+    colors: {
+      primary: colors.link,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.divider,
+      notification: colors.error,
+    },
+    fonts: DefaultTheme.fonts,
+  };
   // One QueryClient for the whole app launch: it owns the cache, so a second instance would mean two caches.
   // useState with an initializer creates it once and keeps it across re-renders.
   const [queryClient] = useState(createQueryClient);
@@ -31,9 +45,9 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <SplashScreenController />
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={navigationTheme}>
           {/* SafeAreaView keeps the banner below the status bar/notch; the navigator fills the rest. */}
-          <SafeAreaView edges={['top']} style={styles.root}>
+          <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: colors.background }]}>
             <OfflineBanner />
             <View style={styles.root}>
               <RootNavigator />
@@ -51,6 +65,7 @@ export default function RootLayout() {
  * so no screen calls `router.replace` for auth. While `loading` every guard is false: the splash covers it.
  */
 function RootNavigator() {
+  const colors = useThemeColors();
   const { status, retry } = useSession();
   // The splash screen covers the app while the stored token is checked: mount no navigator before the answer is
   // known, otherwise the router would redirect using a status that is about to change.
@@ -73,9 +88,9 @@ function RootNavigator() {
   if (status === 'error') {
     return (
       <View style={styles.errorScreen}>
-        <Text style={styles.errorText}>{strings.common.serverError}</Text>
-        <Pressable accessibilityRole="button" onPress={retry} style={styles.retryButton}>
-          <Text style={styles.retryText}>{strings.common.retry}</Text>
+        <Text style={[styles.errorText, { color: colors.text }]}>{strings.common.serverError}</Text>
+        <Pressable accessibilityRole="button" onPress={retry} style={[styles.retryButton, { backgroundColor: colors.primary }]}>
+          <Text style={[styles.retryText, { color: colors.onPrimary }]}>{strings.common.retry}</Text>
         </Pressable>
       </View>
     );
@@ -108,11 +123,10 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 16, textAlign: 'center' },
   retryButton: {
     alignItems: 'center',
-    backgroundColor: '#1a56b0',
     borderRadius: 8,
     justifyContent: 'center',
     minHeight: 48,
     paddingHorizontal: 24,
   },
-  retryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  retryText: { fontSize: 16, fontWeight: '700' },
 });

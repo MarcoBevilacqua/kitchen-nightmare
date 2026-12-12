@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { useThemeColors } from '../theme/colors';
 
 export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   label: string;
@@ -14,6 +15,8 @@ export type TextFieldProps = Omit<TextInputProps, 'style'> & {
  * can set autofill hints without this component listing them one by one.
  */
 export function TextField({ label, error, accessory, ...inputProps }: TextFieldProps) {
+  // Colours come from the theme (light/dark); StyleSheet holds only layout, colours are merged in as an array.
+  const colors = useThemeColors();
   // Announce a new error to screen readers; the effect re-runs only when the message changes.
   useEffect(() => {
     if (error) {
@@ -23,20 +26,20 @@ export function TextField({ label, error, accessory, ...inputProps }: TextFieldP
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputRow, error ? styles.inputRowError : null]}>
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <View style={[styles.inputRow, { borderColor: error ? colors.error : colors.border }, error ? styles.inputRowError : null]}>
         <TextInput
           accessibilityLabel={label}
           aria-invalid={!!error}
-          placeholderTextColor="#6b6b6b"
-          style={styles.input}
+          placeholderTextColor={colors.placeholder}
+          style={[styles.input, { color: colors.text }]}
           {...inputProps}
         />
         {accessory}
       </View>
       {/* The error is text (not colour only) and sits in a live region. */}
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
+        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
           {error}
         </Text>
       ) : null}
@@ -46,16 +49,15 @@ export function TextField({ label, error, accessory, ...inputProps }: TextFieldP
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
-  label: { color: '#1c1c1c', fontSize: 16, fontWeight: '600' },
+  label: { fontSize: 16, fontWeight: '600' },
   inputRow: {
     alignItems: 'center',
-    borderColor: '#767676',
     borderRadius: 8,
     borderWidth: 1,
     flexDirection: 'row',
     minHeight: 48,
   },
-  inputRowError: { borderColor: '#b3261e', borderWidth: 2 },
-  input: { color: '#1c1c1c', flex: 1, fontSize: 16, minHeight: 44, paddingHorizontal: 12 },
-  error: { color: '#b3261e', fontSize: 14 },
+  inputRowError: { borderWidth: 2 },
+  input: { flex: 1, fontSize: 16, minHeight: 44, paddingHorizontal: 12 },
+  error: { fontSize: 14 },
 });

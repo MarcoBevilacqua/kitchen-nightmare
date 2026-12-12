@@ -11,9 +11,11 @@ import { FormMessage } from '../../../components/FormMessage';
 import { SubmitButton } from '../../../components/SubmitButton';
 import { TextField } from '../../../components/TextField';
 import { strings } from '../../../i18n/it';
+import { useThemeColors } from '../../../theme/colors';
 
 /** AC-5 the list (flat, in the server's order), AC-47 name filter, AC-38 and AC-9 labels inside each row. */
 export default function ReferencePricesScreen() {
+  const colors = useThemeColors();
   const { user } = useSession();
   const [filter, setFilter] = useState('');
   const products = useCatalogProducts();
@@ -22,8 +24,8 @@ export default function ReferencePricesScreen() {
   if (products.isPending) {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator />
-        <Text>{strings.common.loading}</Text>
+        <ActivityIndicator color={colors.text} />
+        <Text style={{ color: colors.text }}>{strings.common.loading}</Text>
       </View>
     );
   } else if (products.isError) {
@@ -37,7 +39,7 @@ export default function ReferencePricesScreen() {
     // The header is an element (not an inline component) so the filter keeps focus while typing.
     const header = (
       <View style={styles.header}>
-        {user?.province ? <Text style={styles.province}>{strings.catalog.provinceHeader(user.province.name)}</Text> : null}
+        {user?.province ? <Text style={[styles.province, { color: colors.text }]}>{strings.catalog.provinceHeader(user.province.name)}</Text> : null}
         <TextField label={strings.catalog.filterLabel} value={filter} onChangeText={setFilter} autoCorrect={false} />
       </View>
     );
@@ -47,7 +49,7 @@ export default function ReferencePricesScreen() {
         keyExtractor={(product) => product.id}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={header}
-        ListEmptyComponent={<Text style={styles.empty}>{strings.catalog.noMatch}</Text>}
+        ListEmptyComponent={<Text style={[styles.empty, { color: colors.text }]}>{strings.catalog.noMatch}</Text>}
         renderItem={({ item }) => (
           <PriceRow
             product={item}
@@ -72,6 +74,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 20 },
   header: { gap: 12, padding: 20 },
-  province: { color: '#1c1c1c', fontSize: 16, fontWeight: '600' },
+  province: { fontSize: 16, fontWeight: '600' },
   empty: { fontSize: 16, padding: 20, textAlign: 'center' },
 });

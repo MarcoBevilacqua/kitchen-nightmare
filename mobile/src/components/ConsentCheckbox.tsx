@@ -4,6 +4,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { legalLinks } from '../config/legal';
 import { strings } from '../i18n/it';
+import { useThemeColors } from '../theme/colors';
 
 type Props = {
   checked: boolean;
@@ -16,6 +17,7 @@ type Props = {
  * a link press must open the browser without toggling the checkbox.
  */
 export function ConsentCheckbox({ checked, onChange, error }: Props) {
+  const colors = useThemeColors();
   useEffect(() => {
     if (error) {
       AccessibilityInfo.announceForAccessibility(error);
@@ -32,16 +34,22 @@ export function ConsentCheckbox({ checked, onChange, error }: Props) {
           onPress={() => onChange(!checked)}
           style={styles.touchTarget}
         >
-          <View style={[styles.box, checked ? styles.boxChecked : null]}>
-            {checked ? <Text style={styles.tick}>✓</Text> : null}
+          <View
+            style={[
+              styles.box,
+              { borderColor: colors.border },
+              checked ? { backgroundColor: colors.primary, borderColor: colors.primary } : null,
+            ]}
+          >
+            {checked ? <Text style={[styles.tick, { color: colors.onPrimary }]}>✓</Text> : null}
           </View>
         </Pressable>
-        <Text style={styles.text}>
+        <Text style={[styles.text, { color: colors.text }]}>
           {strings.consent.prefix}
           <Text
             accessibilityRole="link"
             onPress={() => openBrowserAsync(legalLinks.termsUrl)}
-            style={styles.link}
+            style={[styles.link, { color: colors.link }]}
           >
             {strings.consent.terms}
           </Text>
@@ -49,7 +57,7 @@ export function ConsentCheckbox({ checked, onChange, error }: Props) {
           <Text
             accessibilityRole="link"
             onPress={() => openBrowserAsync(legalLinks.privacyUrl)}
-            style={styles.link}
+            style={[styles.link, { color: colors.link }]}
           >
             {strings.consent.privacy}
           </Text>
@@ -57,7 +65,7 @@ export function ConsentCheckbox({ checked, onChange, error }: Props) {
         </Text>
       </View>
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
+        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
           {error}
         </Text>
       ) : null}
@@ -71,16 +79,14 @@ const styles = StyleSheet.create({
   touchTarget: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
   box: {
     alignItems: 'center',
-    borderColor: '#767676',
     borderRadius: 4,
     borderWidth: 2,
     height: 24,
     justifyContent: 'center',
     width: 24,
   },
-  boxChecked: { backgroundColor: '#1a56b0', borderColor: '#1a56b0' },
-  tick: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  text: { color: '#1c1c1c', flex: 1, fontSize: 15 },
-  link: { color: '#1a56b0', textDecorationLine: 'underline' },
-  error: { color: '#b3261e', fontSize: 14 },
+  tick: { fontSize: 16, fontWeight: '700' },
+  text: { flex: 1, fontSize: 15 },
+  link: { textDecorationLine: 'underline' },
+  error: { fontSize: 14 },
 });

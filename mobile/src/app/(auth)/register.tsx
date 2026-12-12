@@ -14,8 +14,10 @@ import { SubmitButton } from '../../components/SubmitButton';
 import { TextField } from '../../components/TextField';
 import { useCountdown } from '../../hooks/useCountdown';
 import { strings } from '../../i18n/it';
+import { useThemeColors } from '../../theme/colors';
 
 export default function RegisterScreen() {
+  const colors = useThemeColors();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -102,10 +104,10 @@ export default function RegisterScreen() {
         />
         {emailTaken ? (
           <>
-            <Link href="/login" style={styles.link}>
+            <Link href="/login" style={[styles.link, { color: colors.link }]}>
               <Text>{strings.register.signIn}</Text>
             </Link>
-            <Link href="/forgot-password" style={styles.link}>
+            <Link href="/forgot-password" style={[styles.link, { color: colors.link }]}>
               <Text>{strings.login.forgotPassword}</Text>
             </Link>
           </>
@@ -143,7 +145,7 @@ export default function RegisterScreen() {
           loading={isPending}
           disabled={countdown.isRunning}
         />
-        <Link href="/login" style={styles.link}>
+        <Link href="/login" style={[styles.link, { color: colors.link }]}>
           <Text>{strings.register.haveAccount}</Text>
         </Link>
       </ScrollView>
@@ -155,7 +157,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 16, padding: 20 },
   link: {
-    color: '#1a56b0',
     fontSize: 16,
     minHeight: 44,
     paddingVertical: 10,

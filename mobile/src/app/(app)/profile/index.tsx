@@ -9,9 +9,11 @@ import { FormMessage } from '../../../components/FormMessage';
 import { SubmitButton } from '../../../components/SubmitButton';
 import { TextField } from '../../../components/TextField';
 import { strings } from '../../../i18n/it';
+import { useThemeColors } from '../../../theme/colors';
 
 /** AC-31 profile, AC-32 inline name edit, AC-33 pending email notice, AC-16/AC-46 sign out. */
 export default function ProfileScreen() {
+  const colors = useThemeColors();
   const { user, signOut } = useSession();
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
@@ -59,41 +61,41 @@ export default function ProfileScreen() {
           <FormMessage message={networkMessage} type="error" />
           <SubmitButton title={strings.profile.save} onPress={save} loading={update.isPending} />
           <Pressable accessibilityRole="button" onPress={cancelEditing} style={styles.action}>
-            <Text style={styles.actionText}>{strings.common.cancel}</Text>
+            <Text style={[styles.actionText, { color: colors.link }]}>{strings.common.cancel}</Text>
           </Pressable>
         </View>
       ) : (
         <View style={styles.block}>
-          <Text style={styles.name}>{user.name}</Text>
+          <Text style={[styles.name, { color: colors.text }]}>{user.name}</Text>
           <Pressable accessibilityRole="button" onPress={startEditing} style={styles.action}>
-            <Text style={styles.actionText}>{strings.profile.editName}</Text>
+            <Text style={[styles.actionText, { color: colors.link }]}>{strings.profile.editName}</Text>
           </Pressable>
         </View>
       )}
 
-      <Text style={styles.email}>{user.email}</Text>
+      <Text style={[styles.email, { color: colors.text }]}>{user.email}</Text>
       {user.pending_email ? (
         <View style={styles.block}>
-          <Text>{strings.profile.pendingEmail(user.pending_email)}</Text>
-          <Link href="/profile/confirm-email" style={styles.link}>
+          <Text style={{ color: colors.text }}>{strings.profile.pendingEmail(user.pending_email)}</Text>
+          <Link href="/profile/confirm-email" style={[styles.link, { color: colors.link }]}>
             <Text>{strings.profile.enterCode}</Text>
           </Link>
         </View>
       ) : null}
 
-      <Link href="/change-email" style={styles.link}>
+      <Link href="/change-email" style={[styles.link, { color: colors.link }]}>
         <Text>{strings.profile.changeEmail}</Text>
       </Link>
-      <Link href="/profile/change-password" style={styles.link}>
+      <Link href="/profile/change-password" style={[styles.link, { color: colors.link }]}>
         <Text>{strings.profile.changePassword}</Text>
       </Link>
-      <Link href="/delete-account" style={styles.link}>
+      <Link href="/delete-account" style={[styles.link, { color: colors.link }]}>
         <Text>{strings.profile.deleteAccount}</Text>
       </Link>
 
       {/* A plain Pressable, not SubmitButton: signing out must keep working offline (AC-46). */}
       <Pressable accessibilityRole="button" onPress={() => void signOut()} style={styles.action}>
-        <Text style={styles.actionText}>{strings.profile.signOut}</Text>
+        <Text style={[styles.actionText, { color: colors.link }]}>{strings.profile.signOut}</Text>
       </Pressable>
     </ScrollView>
   );
@@ -105,6 +107,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 22, fontWeight: '600' },
   email: { fontSize: 16 },
   action: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
-  actionText: { color: '#1a56b0', fontSize: 16 },
-  link: { color: '#1a56b0', fontSize: 16, minHeight: 44, paddingVertical: 10 },
+  actionText: { fontSize: 16 },
+  link: { fontSize: 16, minHeight: 44, paddingVertical: 10 },
 });

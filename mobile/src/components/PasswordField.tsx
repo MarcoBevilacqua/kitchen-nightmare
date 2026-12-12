@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { strings } from '../i18n/it';
 import { TextField, type TextFieldProps } from './TextField';
+import { useThemeColors } from '../theme/colors';
 
 type Props = Omit<TextFieldProps, 'secureTextEntry' | 'accessory' | 'autoComplete' | 'textContentType'> & {
   /** 'current' = an existing password (login); 'new' = one being chosen. Drives password-manager autofill. */
@@ -12,6 +13,7 @@ type Props = Omit<TextFieldProps, 'secureTextEntry' | 'accessory' | 'autoComplet
 /** Password input with a show/hide toggle. Visibility is local UI state, so it lives here. */
 export function PasswordField({ purpose, ...fieldProps }: Props) {
   const [isVisible, setIsVisible] = useState(false);
+  const colors = useThemeColors();
   const toggleLabel = isVisible ? strings.password.hide : strings.password.show;
 
   return (
@@ -29,7 +31,7 @@ export function PasswordField({ purpose, ...fieldProps }: Props) {
           onPress={() => setIsVisible((visible) => !visible)}
           style={styles.toggle}
         >
-          <Text style={styles.toggleText}>{isVisible ? strings.password.hideShort : strings.password.showShort}</Text>
+          <Text style={[styles.toggleText, { color: colors.link }]}>{isVisible ? strings.password.hideShort : strings.password.showShort}</Text>
         </Pressable>
       }
     />
@@ -38,5 +40,5 @@ export function PasswordField({ purpose, ...fieldProps }: Props) {
 
 const styles = StyleSheet.create({
   toggle: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44, paddingHorizontal: 12 },
-  toggleText: { color: '#1a56b0', fontSize: 15, fontWeight: '600' },
+  toggleText: { fontSize: 15, fontWeight: '600' },
 });

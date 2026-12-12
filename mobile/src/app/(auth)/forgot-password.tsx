@@ -9,9 +9,11 @@ import { SubmitButton } from '../../components/SubmitButton';
 import { TextField } from '../../components/TextField';
 import { useCountdown } from '../../hooks/useCountdown';
 import { strings } from '../../i18n/it';
+import { useThemeColors } from '../../theme/colors';
 
 /** AC-26: ask for a reset code. The neutral confirmation is shown by the next screen (R7: no account hints). */
 export default function ForgotPasswordScreen() {
+  const colors = useThemeColors();
   const [email, setEmail] = useState('');
   const { mutate, isPending, error, reset } = useForgotPassword();
   const countdown = useCountdown();
@@ -65,7 +67,7 @@ export default function ForgotPasswordScreen() {
           loading={isPending}
           disabled={countdown.isRunning}
         />
-        <Link href="/login" style={styles.link}>
+        <Link href="/login" style={[styles.link, { color: colors.link }]}>
           <Text>{strings.forgotPassword.backToLogin}</Text>
         </Link>
       </ScrollView>
@@ -76,5 +78,5 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 16, padding: 20 },
-  link: { color: '#1a56b0', fontSize: 16, minHeight: 44, paddingVertical: 10, textAlign: 'center' },
+  link: { fontSize: 16, minHeight: 44, paddingVertical: 10, textAlign: 'center' },
 });

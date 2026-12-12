@@ -12,12 +12,14 @@ import { SubmitButton } from '../../components/SubmitButton';
 import { codeErrorMessage } from '../../hooks/useCodeVerification';
 import { useCountdown } from '../../hooks/useCountdown';
 import { strings } from '../../i18n/it';
+import { useThemeColors } from '../../theme/colors';
 
 /** Seconds before another code can be requested after a successful resend. */
 const RESEND_WAIT_SECONDS = 60;
 
 /** AC-27..AC-29: enter the emailed code and the new password. Opened as `/reset-password?email=...`. */
 export default function ResetPasswordScreen() {
+  const colors = useThemeColors();
   // Route params come from the URL; `useLocalSearchParams<T>()` only types them, it does not validate them.
   const { email = '' } = useLocalSearchParams<{ email: string }>();
   const [code, setCode] = useState('');
@@ -132,7 +134,7 @@ export default function ResetPasswordScreen() {
           loading={resend.isPending}
           disabled={resendCountdown.isRunning}
         />
-        <Link href="/login" style={styles.link}>
+        <Link href="/login" style={[styles.link, { color: colors.link }]}>
           <Text>{strings.resetPassword.backToLogin}</Text>
         </Link>
       </ScrollView>
@@ -143,5 +145,5 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 16, padding: 20 },
-  link: { color: '#1a56b0', fontSize: 16, minHeight: 44, paddingVertical: 10, textAlign: 'center' },
+  link: { fontSize: 16, minHeight: 44, paddingVertical: 10, textAlign: 'center' },
 });

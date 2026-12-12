@@ -4,6 +4,7 @@ import { AccessibilityInfo, ActivityIndicator, FlatList, Modal, Pressable, Style
 import { strings } from '../i18n/it';
 import { useProvinces } from '../provinces/hooks';
 import { TextField } from './TextField';
+import { useThemeColors } from '../theme/colors';
 
 type Props = {
   /** The chosen ISTAT code, or null while nothing is chosen. */
@@ -18,6 +19,7 @@ type Props = {
  * The parent owns the selected code (controlled, like TextField); this component loads the list itself.
  */
 export function ProvincePicker({ value, onChange, error }: Props) {
+  const colors = useThemeColors();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { data, isPending, isError, refetch } = useProvinces();
@@ -45,32 +47,33 @@ export function ProvincePicker({ value, onChange, error }: Props) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{strings.province.label}</Text>
+      <Text style={[styles.label, { color: colors.text }]}>{strings.province.label}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={strings.province.label}
         accessibilityValue={selectedName ? { text: selectedName } : undefined}
         onPress={() => setOpen(true)}
-        style={[styles.field, error ? styles.fieldError : null]}
+        style={[styles.field, { borderColor: error ? colors.error : colors.border }, error ? styles.fieldError : null]}
       >
-        <Text style={selectedName ? styles.value : styles.placeholder}>{selectedName ?? strings.province.placeholder}</Text>
+        <Text style={[styles.value, { color: selectedName ? colors.text : colors.placeholder }]}>{selectedName ?? strings.province.placeholder}</Text>
       </Pressable>
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
+        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: colors.error }]}>
           {error}
         </Text>
       ) : null}
 
       <Modal visible={open} animationType="slide" onRequestClose={close}>
-        <View style={styles.modal}>
+        {/* A Modal is drawn outside the navigation theme, so it needs its own background. */}
+        <View style={[styles.modal, { backgroundColor: colors.background }]}>
           <TextField label={strings.province.searchLabel} value={search} onChangeText={setSearch} autoCorrect={false} />
           {isPending ? (
             <ActivityIndicator accessibilityLabel={strings.common.loading} />
           ) : isError ? (
             <View style={styles.center}>
-              <Text style={styles.error}>{strings.province.loadError}</Text>
+              <Text style={[styles.error, { color: colors.error }]}>{strings.province.loadError}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={strings.common.retry} onPress={() => refetch()} style={styles.action}>
-                <Text style={styles.actionText}>{strings.common.retry}</Text>
+                <Text style={[styles.actionText, { color: colors.link }]}>{strings.common.retry}</Text>
               </Pressable>
             </View>
           ) : (
@@ -78,7 +81,7 @@ export function ProvincePicker({ value, onChange, error }: Props) {
               data={visible}
               keyExtractor={(province) => province.code}
               keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={<Text style={styles.placeholder}>{strings.province.noMatch}</Text>}
+              ListEmptyComponent={<Text style={[styles.value, { color: colors.placeholder }]}>{strings.province.noMatch}</Text>}
               renderItem={({ item }) => (
                 <Pressable
                   accessibilityRole="button"
@@ -87,13 +90,13 @@ export function ProvincePicker({ value, onChange, error }: Props) {
                   onPress={() => choose(item.code)}
                   style={styles.row}
                 >
-                  <Text style={styles.value}>{item.name}</Text>
+                  <Text style={[styles.value, { color: colors.text }]}>{item.name}</Text>
                 </Pressable>
               )}
             />
           )}
           <Pressable accessibilityRole="button" accessibilityLabel={strings.province.close} onPress={close} style={styles.action}>
-            <Text style={styles.actionText}>{strings.province.close}</Text>
+            <Text style={[styles.actionText, { color: colors.link }]}>{strings.province.close}</Text>
           </Pressable>
         </View>
       </Modal>
@@ -103,22 +106,20 @@ export function ProvincePicker({ value, onChange, error }: Props) {
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
-  label: { color: '#1c1c1c', fontSize: 16, fontWeight: '600' },
+  label: { fontSize: 16, fontWeight: '600' },
   field: {
-    borderColor: '#767676',
     borderRadius: 8,
     borderWidth: 1,
     justifyContent: 'center',
     minHeight: 48,
     paddingHorizontal: 12,
   },
-  fieldError: { borderColor: '#b3261e', borderWidth: 2 },
-  value: { color: '#1c1c1c', fontSize: 16 },
-  placeholder: { color: '#6b6b6b', fontSize: 16 },
-  error: { color: '#b3261e', fontSize: 14 },
+  fieldError: { borderWidth: 2 },
+  value: { fontSize: 16 },
+  error: { fontSize: 14 },
   modal: { flex: 1, gap: 16, padding: 20, paddingTop: 48 },
   center: { alignItems: 'center', gap: 12 },
   row: { justifyContent: 'center', minHeight: 48, paddingVertical: 8 },
   action: { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
-  actionText: { color: '#1a56b0', fontSize: 16 },
+  actionText: { fontSize: 16 },
 });

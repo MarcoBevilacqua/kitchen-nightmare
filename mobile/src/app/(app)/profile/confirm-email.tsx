@@ -7,9 +7,11 @@ import { FormMessage } from '../../../components/FormMessage';
 import { SubmitButton } from '../../../components/SubmitButton';
 import { useCodeVerification } from '../../../hooks/useCodeVerification';
 import { strings } from '../../../i18n/it';
+import { useThemeColors } from '../../../theme/colors';
 
 /** Confirm a new email (Verified User): the code goes to `pending_email`; on success back to Profile. */
 export default function ConfirmEmailScreen() {
+  const colors = useThemeColors();
   const { user } = useSession();
   const form = useCodeVerification({ onVerified: () => router.replace('/profile') });
   const { countdown } = form;
@@ -18,7 +20,7 @@ export default function ConfirmEmailScreen() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
       <Stack.Screen options={{ title: strings.confirmEmail.title, headerShown: true }} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {user?.pending_email ? <Text style={styles.text}>{strings.confirmEmail.sentTo(user.pending_email)}</Text> : null}
+        {user?.pending_email ? <Text style={[styles.text, { color: colors.text }]}>{strings.confirmEmail.sentTo(user.pending_email)}</Text> : null}
         <CodeField label={strings.fields.code} value={form.code} onChangeText={form.setCode} error={form.codeError} />
         <FormMessage message={form.verifyNetworkMessage} type="error" />
         <SubmitButton

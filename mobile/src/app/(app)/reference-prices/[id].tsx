@@ -12,9 +12,11 @@ import { SubmitButton } from '../../../components/SubmitButton';
 import { TextField } from '../../../components/TextField';
 import { formatAmount, unitLabel } from '../../../format/money';
 import { strings } from '../../../i18n/it';
+import { useThemeColors } from '../../../theme/colors';
 
 /** AC-9 the catalog price with its source, AC-3 / AC-7 set my price, AC-8 remove it. Nothing about the product is editable (AC-17). */
 export default function ReferencePriceDetailScreen() {
+  const colors = useThemeColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const product = useCatalogProduct(id);
   const error = product.error;
@@ -23,7 +25,7 @@ export default function ReferencePriceDetailScreen() {
   if (error instanceof ApiError && error.status === 404) {
     body = (
       <View style={styles.center}>
-        <Text style={styles.title}>{strings.catalog.notFound}</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{strings.catalog.notFound}</Text>
         <SubmitButton title={strings.common.back} onPress={() => router.back()} />
       </View>
     );
@@ -39,8 +41,8 @@ export default function ReferencePriceDetailScreen() {
   } else {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator />
-        <Text>{strings.common.loading}</Text>
+        <ActivityIndicator color={colors.text} />
+        <Text style={{ color: colors.text }}>{strings.common.loading}</Text>
       </View>
     );
   }
@@ -55,6 +57,7 @@ export default function ReferencePriceDetailScreen() {
 
 /** The price form lives here so its text starts from the loaded product (`useState` reads its initial value once). */
 function ProductDetail({ product }: { product: CatalogProduct }) {
+  const colors = useThemeColors();
   const [price, setPrice] = useState(product.user_price === null ? '' : formatAmount(product.user_price));
   const [saved, setSaved] = useState(false);
   const setOverride = useSetOverride(product.id);
@@ -98,8 +101,8 @@ function ProductDetail({ product }: { product: CatalogProduct }) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>{product.name}</Text>
-        <Text>{strings.catalog.unit(unitLabel(product.unit))}</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{product.name}</Text>
+        <Text style={{ color: colors.text }}>{strings.catalog.unit(unitLabel(product.unit))}</Text>
         <PriceSummary product={product} />
         <TextField
           label={strings.catalog.yourPrice}

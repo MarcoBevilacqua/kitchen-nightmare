@@ -1,0 +1,7 @@
+year,month,province,category,province_istat,product,price_min,price_max,price_avg,source_url
+2026,10,Bari,orto,072,Patate Comuni Lunghe (1000 Gr),1.0,1.5,1.20,x
+2026,10,Bari,altri_alim,072,Farina (500 Gr),0.80,1.20,1.00,x
+2026,10,Bari,altri_alim,072,Zucchero (1 Kg),1.5,2.5,2.00,x
+2026,10,Bari,bevande,072,Acqua Frizzante (750 Ml),2.4,3.6,3.00,x
+2026,10,Bari,latticini,072,Latte (1 Lt),0.7,1.1,0.90,x
+2026,10,Bari,uova,072,Uova Fresche (6 Pz),1.5,2.1,1.80,x

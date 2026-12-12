@@ -1,0 +1,11 @@
+year,month,province,category,province_istat,product,price_min,price_max,price_avg,source_url
+2026,10,Bari,orto,072,Banane (1000 Gr),1.4,3.0,2.0,x
+2026,13,Bari,orto,072,Mele (1000 Gr),1,3,2,x
+2026,10,Bari,orto,999,Kiwi (1000 Gr),1,3,2,x
+2026,10,Bari,orto,072,,1,3,2,x
+2026,10,Bari,orto,072,Pane (Conf),1,3,2,x
+2026,10,Bari,orto,072,Riso,1,3,2,x
+2026,10,Bari,orto,072,Fichi (1000 Gr),1,3,abc,x
+2026,10,Bari,orto,072,Sale (100000 Kg),0.4,0.6,0.5,x
+2026,10,Bari,orto,072,Pere (1000 Gr),1,3,2,x
+2026,10,Bari,orto,072,Uva (1000 Gr),5,6,2,x

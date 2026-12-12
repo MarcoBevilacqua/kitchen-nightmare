@@ -1,0 +1,6 @@
+year,month,province,category,province_istat,product,price_min,price_max,price_avg,source_url
+2026,09,Bari,orto,072,Banane (1000 Gr),0.5,1.5,1.0,x
+2026,10,Bari,orto,072,Banane (1000 Gr),1.0,3.0,2.0,x
+2026,10,Bari,orto,072,BANANE  (1000 Gr),2.0,4.0,3.0,x
+2026,10,Bari,orto,072,Mele (1000 Gr),0.5,1.5,1.0,x
+2026,09,Roma,orto,058,Banane (1000 Gr),1.0,2.0,1.5,x

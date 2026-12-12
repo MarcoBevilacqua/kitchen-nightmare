@@ -1,0 +1,8 @@
+year,month,province,category,province_istat,product,price_min,price_max,price_avg,source_url
+2026,10,Bari,orto,072,A (1000 Gr),1,3,2,x
+2026,10,Bari,orto,072,B (1000 Gr),2,2,2,x
+2026,10,Bari,orto,072,C (1000 Gr),,3,2,x
+2026,10,Bari,orto,072,D (1000 Gr),1,abc,2,x
+2026,10,Bari,orto,072,E (1000 Gr),0,3,2,x
+2026,10,Bari,orto,072,F (1000 Gr),2.5,3,2,x
+2026,10,Bari,orto,072,G (1000 Gr),1,1.5,2,x

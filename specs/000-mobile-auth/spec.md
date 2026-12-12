@@ -4,7 +4,7 @@ title: Mobile app authentication
 status: done                    # draft | approved | planned | in-progress | done | rejected
 owner: TBD
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-11
 related: ["001", "002", "003"]  # other spec ids
 ---
 
@@ -92,11 +92,11 @@ Original idea (verbatim, Italian):
 - **AC-37** If a Verified User gives a wrong current password, a new password that breaks the password rules (R5), or a confirmation that does not match the new password (R12), when changing their password, then the system shall reject it with a validation message, keep the current password and end no Session.
 
 ### Account deletion
-- **AC-38** When a User (verified or not) chooses to delete their account, the app shall explain that their account, Receipts with their original files, Personal reference prices, Overrides and Learned prices will be deleted permanently and cannot be recovered, and shall ask for their current password to confirm.
-- **AC-39** When a User confirms the deletion of their account with the correct current password, the system shall permanently delete the User and all their data from specs 001–003 (Receipts, Receipt lines, original files, Personal reference prices, Overrides, Learned prices, remembered description links and the acceptance of the external processing notice of spec 002 AC-50), end all their Sessions, and the app shall show the Login screen with the message "Your account has been deleted."
-- **AC-40** When a User's account is deleted, the system shall leave the shared Reference prices and every other User's data unchanged.
+- **AC-38** When a User (verified or not) chooses to delete their account, the app shall explain that their account, Receipts with their original files, Overrides and Learned prices will be deleted permanently and cannot be recovered, and shall ask for their current password to confirm.
+- **AC-39** When a User confirms the deletion of their account with the correct current password, the system shall permanently delete the User and all their data from specs 001–003 (Receipts, Receipt lines, original files, Overrides, Learned prices, remembered description links and the acceptance of the external processing notice of spec 002 AC-50), end all their Sessions, and the app shall show the Login screen with the message "Your account has been deleted."
+- **AC-40** When a User's account is deleted, the system shall leave the Starter catalog and every other User's data unchanged.
 - **AC-41** If a User confirms the deletion of their account with a wrong password, then the system shall reject it with a validation message and delete nothing.
-- **AC-42** When a Guest registers with the email address of a deleted account, the system shall treat it as an address that no User has (AC-1), and the new User shall start with no Receipts, no Personal reference prices and no Overrides, like any newly registered User (spec 001 AC-6).
+- **AC-42** When a Guest registers with the email address of a deleted account, the system shall treat it as an address that no User has (AC-1), and the new User shall start with no Receipts and no Overrides, like any newly registered User (spec 001 AC-6).
 
 ### Authorization
 - **AC-43** If a User tries to view or change another User's profile, end another User's Sessions or delete another User's account, then the system shall deny it and shall not reveal whether that User exists.
@@ -116,7 +116,7 @@ Original idea (verbatim, Italian):
 | "redirect them to the login page" | 001 AC-1, 002 AC-6 | The system refuses the request as "not signed in" and returns no data; the app shows the Login screen (AC-11) |
 | "While a User's email address is not verified, the system shall not allow them to upload a receipt" | 002 AC-7 | An Unverified User is refused every feature of specs 001–003, including upload (AC-23) |
 | "newly registered User" | 001 AC-6 | A User created by registration (AC-1), including one registering again with the email of a deleted account (AC-42) |
-| owner of a Receipt / Personal reference price / Override | 001 §2, 002 §2 | The User's data is deleted with the account (AC-39); shared data is not (AC-40) |
+| owner of a Receipt / Override | 001 §2, 002 §2 | The User's data is deleted with the account (AC-39); the Starter catalog is not (AC-40) |
 
 ### 5.2 Entities (conceptual)
 - **User**: name, email address, password, whether and when the email address was verified, the version and date of the Terms and Privacy Policy accepted. Leftover two-factor and passkey data from the old starter kit is not used (AC-10).
@@ -133,7 +133,7 @@ Original idea (verbatim, Italian):
 - R6. **Guessing protection.** At most 5 failed sign-in attempts per email address and network address per minute (AC-8). Code attempts are limited by R2. Accounts are never locked as a whole, so nobody can lock another person out.
 - R7. **No account discovery.** Sign-in (AC-7) and password reset (AC-26, AC-28, AC-30) never reveal whether an email address has an account, neither by their messages nor by noticeably different response times. Registration does (AC-3), as a usability trade-off accepted by the user.
 - R8. **Sign-up consent.** Registration requires one confirmation that the person is at least 18 years old and accepts the Terms and Privacy Policy, with links to both. The version and time accepted are recorded (AC-4).
-- R9. **Account deletion** is immediate and permanent and removes all of the User's own data from specs 001–003 (AC-39). There is no grace period. Shared Reference prices are never affected (AC-40). Deleted data may remain in backups until they are rotated out; the Privacy Policy states that period (e.g. 30 days).
+- R9. **Account deletion** is immediate and permanent and removes all of the User's own data from specs 001–003 (AC-39). There is no grace period. The Starter catalog is never affected (AC-40). Deleted data may remain in backups until they are rotated out; the Privacy Policy states that period (e.g. 30 days).
 - R10. **Sensitive actions** (changing the email address, changing the password, deleting the account) require the current password. Changing the name does not.
 - R11. **Emails** sent by this feature (Verification code, Password reset code, notice of email change) are in Italian, name the app, contain no link that signs the person in, and say what to do if the person did not ask for them.
 - R12. **Password confirmation.** Wherever a new password is set (registration AC-1, password reset AC-27, password change AC-36), the User types it twice. If the two do not match, the system rejects the request with a message on the confirmation field and changes nothing (AC-2, AC-29, AC-37).
@@ -200,3 +200,5 @@ None. Q1–Q24 were clarified with the user on 2026-12-07:
 - 2026-12-07: Planned (plan.md, tasks.md); plan awaiting user approval, incl. Fortify/2FA/passkeys removal and expo-network.
 - 2026-12-08: After /spec-verify (review.md), with the user: AC-28 and R7 — password reset answers every rejected code with one neutral message and no attempts left (R7 wins over showing attempts); R7 also covers response times. R2 and AC-25 — the 60-second limit on Verification codes is per User, also for a corrected address; the app shows the wait. AC-34 — a pending email change survives an expired or exhausted code, and a new code can be requested for it. AC-25 and AC-35 — the current address is not accepted as a new address. UX — unexpected server errors get a generic message, and a failed start-up check offers a retry.
 - 2026-12-08: Verified (review.md, Review 2 + resolution); status done.
+- 2026-12-11: Amended by the spec 001 redesign (status unchanged). Spec 001 extends registration with a required Province (spec 001 AC-27 to AC-29, on top of AC-1 and AC-2 here) and adds the Province and a province change to the Profile (spec 001 AC-30 to AC-32, on top of AC-31 here). Personal reference prices no longer exist, so account deletion (AC-38, AC-39, AC-42, section 5.1) only mentions Overrides, and "shared Reference prices" now reads "Starter catalog" (AC-40, R9). No change to implemented behaviour, because spec 001 data does not exist yet.
+- 2026-12-11: Amended by spec 001 (Q answers, status unchanged). Every account must have a Province. A Verified User whose account has none (created before spec 001) is shown only the required Choose province screen after sign-in (AC-6), on app start (AC-12) or after verifying the email (AC-19), instead of the home screen. Until they choose a Province, every feature of specs 001–003 and every profile change other than sign-out and account deletion is refused (spec 001 AC-42 to AC-44). The Profile always shows a Province (spec 001 AC-30).

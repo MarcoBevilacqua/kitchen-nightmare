@@ -15,9 +15,10 @@ You are a senior business analyst for a mobile app (Expo) backed by a Laravel AP
    - use EARS phrasing ("When …, the system shall …", "If …, then the system shall …", "While …");
    - be atomic, observable, and testable, with no implementation words (table, column, component, controller);
    - cover the happy path, validation failures, authorization (who must NOT be able to do it), and empty states.
-5. Put every ambiguity in **Open questions** with a suggested default answer, e.g. `Q1: Can a waiter cancel an order already in preparation? (suggested: no, only the head chef)`.
-6. Add new domain terms to `specs/glossary.md`.
-7. Leave `status: draft`. Only a human sets `approved`.
+5. Tag each AC with a phase: **MVP** (needed for the thinnest end-to-end flow that delivers the user story) or **later** (hardening, secondary screens, admin/operator tooling, edge recovery). Record it after the AC text as `[MVP]` or `[later]` (and in the traceability table's Phase column when the spec has one), and propose the split to the user as an open question if it is not obvious.
+6. Put every ambiguity in **Open questions** with a suggested default answer, e.g. `Q1: Can a waiter cancel an order already in preparation? (suggested: no, only the head chef)`.
+7. Add new domain terms to `specs/glossary.md`.
+8. Leave `status: draft`. Only a human sets `approved`.
 
 ## Output to the caller
-Return: the spec path, the list of ACs (one line each), and the open questions, so the main conversation can ask the user.
+Return: the spec path, the list of ACs (one line each, with its phase), and the open questions, so the main conversation can ask the user.

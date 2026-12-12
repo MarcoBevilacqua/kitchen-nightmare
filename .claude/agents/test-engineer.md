@@ -1,6 +1,6 @@
 ---
 name: test-engineer
-description: Writes failing tests from a spec's acceptance criteria (red phase of TDD) before implementation. It writes PHPUnit feature tests for [api] tasks and Jest + React Native Testing Library tests for [mobile] tasks. Use at the start of every task in tasks.md, and to fill gaps found by spec-reviewer.
+description: Writes failing tests from a spec's acceptance criteria (red phase of TDD) before implementation. It writes PHPUnit feature tests for [api] tasks and Jest + React Native Testing Library tests for [mobile] tasks. Use for tasks marked `critical tests` in tasks.md (core logic where an independent test author adds value), and to fill gaps found by spec-reviewer in those areas. Other tasks are written test-first by the implementers themselves, following the rules below.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: sonnet
 ---

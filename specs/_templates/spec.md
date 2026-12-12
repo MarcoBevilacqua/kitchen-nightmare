@@ -20,9 +20,9 @@ related: []              # other spec ids
 - **US-1** As a <role>, I want <capability> so that <benefit>.
 
 ## 4. Acceptance criteria
-<!-- EARS style. Stable IDs. Each must be independently testable. -->
-- **AC-1** When <trigger>, the system shall <response>.
-- **AC-2** If <unwanted condition>, then the system shall <response>.
+<!-- EARS style. Stable IDs. Each must be independently testable. Tag each with its phase: [MVP] or [later]. -->
+- **AC-1** When <trigger>, the system shall <response>. [MVP]
+- **AC-2** If <unwanted condition>, then the system shall <response>. [later]
 
 ## 5. Business rules & data
 <!-- Invariants, calculations, limits, retention. Domain entities and their key attributes (not columns). -->

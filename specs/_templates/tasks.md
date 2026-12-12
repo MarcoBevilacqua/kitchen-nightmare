@@ -4,8 +4,9 @@ spec: NNN
 
 # Tasks: <Feature title>
 
-Rules: one task = one small, reviewable change, tagged `[api]` or `[mobile]`. Write the test first. API tasks come before the mobile tasks that consume them.
-Tick `[api]` tasks only when tests, Pint and PHPStan are green, and `[mobile]` tasks only when `npm test`, lint and typecheck are green.
+Rules: one task = one vertical slice sized for one agent run, tagged `[api]` or `[mobile]`, grouped by phase. Tests come first (by the implementer, or by test-engineer for tasks marked `critical tests`). `db review` marks the task after which db-designer reviews the phase's migrations; `blocked` marks tasks waiting on user input. Only the orchestrator ticks tasks.
+Per task: the task's own tests (+ Pint and PHPStan for `[api]`, typecheck for `[mobile]`). Full gates (all tests, Pint, PHPStan / `npm test`, lint, typecheck) at the end of each track.
+Phases: `mvp` = …; `phase2` = ….
 
 - [ ] T1 [api]: Migration + model + factory for `<entity>` (AC-…)
   - test: `tests/Unit/...` or `tests/Feature/...`

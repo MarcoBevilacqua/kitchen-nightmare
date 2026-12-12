@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1\Auth;
 
+use App\Models\Province;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -23,6 +24,24 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.name', 'Mario Rossi')
             ->assertJsonPath('data.email', 'mario@example.it');
+    }
+
+    public function test_me_includes_the_province_or_null(): void
+    {
+        $province = Province::factory()->bari()->create();
+        $withProvince = User::factory()->create(['province_id' => $province->id]);
+        $legacy = User::factory()->withoutProvince()->create();
+
+        Sanctum::actingAs($withProvince);
+        $this->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.province', ['code' => '072', 'name' => 'Bari']);
+
+        $this->app['auth']->forgetGuards();
+        Sanctum::actingAs($legacy);
+        $this->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.province', null);
     }
 
     public function test_ac32_valid_name_is_saved_and_trimmed(): void

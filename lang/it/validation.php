@@ -192,6 +192,7 @@ return [
         'password_confirmation' => 'conferma password',
         'current_password' => 'password attuale',
         'code' => 'codice',
+        'province' => 'provincia',
     ],
 
 ];

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\CreatesProvinces;
 use Tests\TestCase;
 
 /**
@@ -20,7 +21,7 @@ use Tests\TestCase;
  */
 class DeleteAccountTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesProvinces, RefreshDatabase;
 
     private const URL = '/api/v1/me';
 
@@ -152,6 +153,7 @@ class DeleteAccountTest extends TestCase
             'password_confirmation' => 'qZ7!mK2p-unique',
             'terms_accepted' => true,
             'device_name' => 'Pixel 8',
+            'province' => $this->roma()->istat_code,
         ]);
 
         $response->assertCreated();

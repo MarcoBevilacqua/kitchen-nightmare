@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1;
 use App\Concerns\NormalizesEmail;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Concerns\ProvinceValidationRules;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -12,7 +13,7 @@ use Illuminate\Http\JsonResponse;
 
 class RegisterRequest extends FormRequest
 {
-    use NormalizesEmail, PasswordValidationRules, ProfileValidationRules;
+    use NormalizesEmail, PasswordValidationRules, ProfileValidationRules, ProvinceValidationRules;
 
     /**
      * @return array<string, array<int, mixed>>
@@ -23,6 +24,7 @@ class RegisterRequest extends FormRequest
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'password_confirmation' => $this->passwordConfirmationRules(),
+            'province' => $this->provinceRules(),
             'terms_accepted' => ['required', 'accepted'],
             'device_name' => ['required', 'string', 'max:255'],
         ];

@@ -8,6 +8,7 @@ use App\Notifications\Auth\VerificationCodeNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\CreatesProvinces;
 use Tests\TestCase;
 
 /**
@@ -17,7 +18,7 @@ use Tests\TestCase;
  */
 class EmailNormalisationTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesProvinces, RefreshDatabase;
 
     private const MIXED_CASE = "  Mario.Rossi@Example.IT \t";
 
@@ -34,6 +35,7 @@ class EmailNormalisationTest extends TestCase
             'password_confirmation' => 'qZ7!mK2p-unique',
             'terms_accepted' => true,
             'device_name' => 'Pixel 8',
+            'province' => $this->roma()->istat_code,
         ])
             ->assertCreated()
             ->assertJsonPath('data.user.email', self::NORMALISED);
@@ -97,6 +99,7 @@ class EmailNormalisationTest extends TestCase
             'password_confirmation' => 'qZ7!mK2p-unique',
             'terms_accepted' => true,
             'device_name' => 'Pixel 8',
+            'province' => $this->roma()->istat_code,
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['email']);

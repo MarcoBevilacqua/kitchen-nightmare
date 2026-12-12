@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\PersonalAccessToken;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\CreatesProvinces;
 use Tests\TestCase;
 
 /**
@@ -21,9 +22,16 @@ use Tests\TestCase;
  */
 class RegistrationTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesProvinces, RefreshDatabase;
 
     private const URL = '/api/v1/auth/register';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->roma();
+    }
 
     /**
      * @param  array<string, mixed>  $overrides
@@ -38,6 +46,7 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'qZ7!mK2p-unique',
             'terms_accepted' => true,
             'device_name' => 'Pixel 8',
+            'province' => '058',
         ], $overrides);
     }
 
@@ -81,6 +90,72 @@ class RegistrationTest extends TestCase
                 && $channels === ['mail']
                 && preg_match('/^\d{6}$/', $n->code) === 1,
         );
+    }
+
+    public function test_ac27_registration_stores_the_chosen_province(): void
+    {
+        Notification::fake();
+        $bari = $this->bari();
+
+        $this->postJson(self::URL, $this->payload(['province' => '072']))
+            ->assertCreated()
+            ->assertJsonPath('data.user.province', ['code' => '072', 'name' => 'Bari']);
+
+        $user = User::query()->where('email', 'mario.rossi@example.it')->sole();
+        $this->assertSame($bari->id, $user->province_id);
+        Notification::assertSentOnDemandTimes(VerificationCodeNotification::class, 1);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function invalidProvinces(): array
+    {
+        return [
+            'missing' => [['province' => null]],
+            'empty' => [['province' => '']],
+            'unknown code' => [['province' => '999']],
+            'name instead of code' => [['province' => 'Roma']],
+            'not a string' => [['province' => ['058']]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    #[DataProvider('invalidProvinces')]
+    public function test_ac28_missing_or_unknown_province_is_rejected_without_user_or_email(array $overrides): void
+    {
+        Notification::fake();
+
+        $this->postJson(self::URL, $this->payload($overrides))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['province'])
+            ->assertJsonMissingPath('email_taken');
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('auth_codes', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        Notification::assertNothingSent();
+    }
+
+    public function test_ac28_province_error_comes_together_with_the_other_field_errors(): void
+    {
+        Notification::fake();
+
+        $this->postJson(self::URL, $this->payload(['name' => '', 'province' => '999']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'province']);
+
+        $this->assertDatabaseCount('users', 0);
+        Notification::assertNothingSent();
+    }
+
+    public function test_ac28_province_message_names_the_field_in_italian(): void
+    {
+        $response = $this->postJson(self::URL, $this->payload(['province' => null]))->assertUnprocessable();
+
+        $this->assertStringContainsString('provincia', $response->json('errors.province.0'));
     }
 
     public function test_ac1_the_issued_token_authenticates_against_me(): void
@@ -191,6 +266,7 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'other',
             'terms_accepted' => false,
             'device_name' => 'Pixel 8',
+            'province' => '058',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'email', 'password', 'password_confirmation', 'terms_accepted']);
     }

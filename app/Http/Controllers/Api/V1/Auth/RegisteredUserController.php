@@ -12,7 +12,7 @@ class RegisteredUserController extends Controller
 {
     public function store(RegisterRequest $request, RegisterUser $registerUser): JsonResponse
     {
-        /** @var array{name: string, email: string, password: string, device_name: string} $validated */
+        /** @var array{name: string, email: string, password: string, province: string, device_name: string} $validated */
         $validated = $request->validated();
 
         [$user, $token] = $registerUser($validated, $validated['device_name']);

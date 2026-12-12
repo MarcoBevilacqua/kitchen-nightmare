@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -24,10 +25,11 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $remember_token
  * @property string $terms_version
  * @property Carbon $terms_accepted_at
+ * @property int|null $province_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'terms_version', 'terms_accepted_at'])]
+#[Fillable(['name', 'email', 'password', 'terms_version', 'terms_accepted_at', 'province_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -56,6 +58,29 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function email(): Attribute
     {
         return Attribute::set(fn (string $value): string => Str::lower(trim($value)));
+    }
+
+    /**
+     * Null only for accounts created before spec 001 (R6).
+     *
+     * @return BelongsTo<Province, $this>
+     */
+    public function province(): BelongsTo
+    {
+        return $this->belongsTo(Province::class);
+    }
+
+    public function hasProvince(): bool
+    {
+        return $this->province_id !== null;
+    }
+
+    /**
+     * @return HasMany<PriceOverride, $this>
+     */
+    public function priceOverrides(): HasMany
+    {
+        return $this->hasMany(PriceOverride::class);
     }
 
     /**

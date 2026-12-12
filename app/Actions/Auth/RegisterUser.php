@@ -5,6 +5,7 @@ namespace App\Actions\Auth;
 use App\Enums\AuthCodePurpose;
 use App\Exceptions\Auth\TooManyAttemptsException;
 use App\Models\AuthCode;
+use App\Models\Province;
 use App\Models\User;
 use App\Notifications\Auth\VerificationCodeNotification;
 use Illuminate\Support\Facades\DB;
@@ -19,16 +20,19 @@ class RegisterUser
     ) {}
 
     /**
-     * @param  array{name: string, email: string, password: string}  $validated
+     * @param  array{name: string, email: string, password: string, province: string}  $validated
      * @return array{User, NewAccessToken}
      */
     public function __invoke(array $validated, string $deviceName): array
     {
         [$user, $token, $code] = DB::transaction(function () use ($validated, $deviceName): array {
+            $provinceId = Province::query()->where('istat_code', $validated['province'])->value('id');
+
             $user = User::query()->create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'password' => $validated['password'],
+                'province_id' => $provinceId,
                 'terms_version' => (string) config('auth.terms_version'),
                 'terms_accepted_at' => now(),
             ]);

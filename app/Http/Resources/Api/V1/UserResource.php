@@ -24,6 +24,10 @@ class UserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             // Address awaiting confirmation (AC-33).
             'pending_email' => $this->pendingEmail(),
+            'province' => $this->province === null ? null : [
+                'code' => $this->province->istat_code,
+                'name' => $this->province->name,
+            ],
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

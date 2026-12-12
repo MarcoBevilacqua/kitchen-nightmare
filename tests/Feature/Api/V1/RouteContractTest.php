@@ -33,6 +33,7 @@ class RouteContractTest extends TestCase
             'change email' => ['PUT', 'api/v1/me/email', 'v1.me.email.update', $auth],
             'change password' => ['PUT', 'api/v1/me/password', 'v1.me.password.update', $verified],
             'send verification code' => ['POST', 'api/v1/email/verification-code', 'v1.email.verification-code.store', $auth],
+            'list provinces' => ['GET', 'api/v1/provinces', 'v1.provinces.index', ['throttle:60,1']],
             'verify email' => ['POST', 'api/v1/email/verify', 'v1.email.verify', $auth],
         ];
     }
@@ -57,7 +58,7 @@ class RouteContractTest extends TestCase
         if (! in_array('verified', $middleware, true)) {
             $this->assertNotContains('verified', $routeMiddleware, 'open to unverified users (AC-24)');
         }
-        if ($middleware === [] || $middleware === ['throttle:auth-guest']) {
+        if ($middleware === [] || $middleware === ['throttle:auth-guest'] || $middleware === ['throttle:60,1']) {
             $this->assertNotContains('auth:sanctum', $routeMiddleware, 'guest route');
         }
     }

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Province;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -32,7 +33,18 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'terms_version' => config('auth.terms_version', 'test'),
             'terms_accepted_at' => now(),
+            'province_id' => Province::factory(),
         ];
+    }
+
+    /**
+     * A legacy account created before spec 001, with no Province.
+     */
+    public function withoutProvince(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'province_id' => null,
+        ]);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\EmailController;
 use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ProvinceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,6 +17,10 @@ use Illuminate\Support\Facades\Route;
  */
 Route::prefix('v1')->name('v1.')->group(function (): void {
     // Guest routes.
+    Route::get('/provinces', [ProvinceController::class, 'index'])
+        ->middleware('throttle:60,1')
+        ->name('provinces.index');
+
     Route::post('/auth/register', [RegisteredUserController::class, 'store'])
         ->middleware('throttle:auth-guest')
         ->name('auth.register');

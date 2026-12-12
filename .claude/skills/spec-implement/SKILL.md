@@ -1,12 +1,12 @@
 ---
 name: spec-implement
 description: Implement an approved plan with TDD, phase by phase, running the [api] and [mobile] tracks in parallel. Each task is normally done by one implementer that writes its tests first; test-engineer writes them only for tasks marked "critical tests". Use when the user asks to build or continue building a planned spec.
-argument-hint: "<spec number> [phase, e.g. mvp | phase2] [task id, e.g. A1]"
+argument-hint: "<spec number> [phase, default mvp | phase2 | …] [task id, e.g. A1]"
 ---
 
 # /spec-implement
 
-Arguments: **$ARGUMENTS**. The first token is the spec number. The optional next token is a phase name as written in `tasks.md` (e.g. `mvp`, `phase2`) or a single task id (e.g. `A1`, `M3`, `T4`). With no phase, run the first phase that still has unchecked tasks.
+Arguments: **$ARGUMENTS**. The first token is the spec number. The optional next token is a phase name as written in `tasks.md` (e.g. `mvp`, `phase2`) or a single task id (e.g. `A1`, `M3`, `T4`). With no phase, default to `mvp`; if every `mvp` task is already ticked, run the nearest later phase (in the order listed in `tasks.md`) that still has unchecked tasks. Say which phase was picked. A spec whose `tasks.md` has no phases is one single phase.
 
 Preconditions: `plan.md` is `status: approved` and the containers are running (`docker compose ps`). If the spec status is `planned`, set it to `in-progress`.
 

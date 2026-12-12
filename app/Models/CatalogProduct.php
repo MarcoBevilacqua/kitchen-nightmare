@@ -119,13 +119,21 @@ class CatalogProduct extends Model
      * user's Override, the price of the user's Province and the Roma price. Products without any of
      * the three are left out.
      *
+     * Apply it at most once per query: it joins the aliases `o`, `up` and `rr`. When the query has no
+     * columns yet it selects `catalog_products.*`; select columns before calling it to narrow the list
+     * (the computed columns are always appended). Qualify every column you add to `where` or `order`
+     * (`catalog_products.id`): the joined tables have their own `id`.
+     *
      * @param  Builder<CatalogProduct>  $query
      * @return Builder<CatalogProduct>
      */
     public function scopeWithPricesFor(Builder $query, User $user): Builder
     {
+        if ($query->getQuery()->columns === null) {
+            $query->select('catalog_products.*');
+        }
+
         return $query
-            ->select('catalog_products.*')
             ->selectRaw('o.price AS override_price')
             ->selectRaw('COALESCE(up.price_avg, rr.price_avg) AS catalog_price')
             ->selectRaw('CASE WHEN up.id IS NOT NULL THEN up.price_min ELSE rr.price_min END AS catalog_price_min')

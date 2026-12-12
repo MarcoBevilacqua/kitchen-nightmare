@@ -34,6 +34,10 @@ class RouteContractTest extends TestCase
             'change password' => ['PUT', 'api/v1/me/password', 'v1.me.password.update', $verified],
             'send verification code' => ['POST', 'api/v1/email/verification-code', 'v1.email.verification-code.store', $auth],
             'list provinces' => ['GET', 'api/v1/provinces', 'v1.provinces.index', ['throttle:60,1']],
+            'list catalog products' => ['GET', 'api/v1/catalog-products', 'v1.catalog-products.index', $verified],
+            'show catalog product' => ['GET', 'api/v1/catalog-products/{catalogProduct}', 'v1.catalog-products.show', $verified],
+            'set override' => ['PUT', 'api/v1/catalog-products/{catalogProduct}/override', 'v1.catalog-products.override.update', $verified],
+            'remove override' => ['DELETE', 'api/v1/catalog-products/{catalogProduct}/override', 'v1.catalog-products.override.destroy', $verified],
             'verify email' => ['POST', 'api/v1/email/verify', 'v1.email.verify', $auth],
         ];
     }
@@ -60,6 +64,14 @@ class RouteContractTest extends TestCase
         }
         if ($middleware === [] || $middleware === ['throttle:auth-guest'] || $middleware === ['throttle:60,1']) {
             $this->assertNotContains('auth:sanctum', $routeMiddleware, 'guest route');
+        }
+    }
+
+    public function test_no_route_carries_an_override_id(): void
+    {
+        foreach (RouteFacade::getRoutes()->getRoutes() as $route) {
+            $this->assertStringNotContainsString('override}', $route->uri(), 'AC-16: Overrides are addressed by product only');
+            $this->assertStringNotContainsString('province', implode(',', $route->gatherMiddleware()), 'MVP: no province middleware');
         }
     }
 

@@ -193,6 +193,7 @@ return [
         'current_password' => 'password attuale',
         'code' => 'codice',
         'province' => 'provincia',
+        'price' => 'prezzo',
     ],
 
 ];

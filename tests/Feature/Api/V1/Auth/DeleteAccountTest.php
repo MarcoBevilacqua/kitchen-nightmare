@@ -3,6 +3,9 @@
 namespace Tests\Feature\Api\V1\Auth;
 
 use App\Models\AuthCode;
+use App\Models\CatalogProduct;
+use App\Models\PriceOverride;
+use App\Models\ReferencePrice;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +54,7 @@ class DeleteAccountTest extends TestCase
         $user->createToken('iPad');
         AuthCode::factory()->create(['user_id' => $user->id]);
         AuthCode::factory()->forPasswordReset()->create(['user_id' => $user->id]);
+        PriceOverride::factory()->create(['user_id' => $user->id]);
         $path = $this->putFile($user);
 
         $this->withToken($plain)
@@ -60,6 +64,7 @@ class DeleteAccountTest extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertSame(0, $this->tokenRows($user));
         $this->assertDatabaseMissing('auth_codes', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('price_overrides', ['user_id' => $user->id]);
         $this->assertNull(PersonalAccessToken::findToken($plain));
         Storage::disk('local')->assertMissing($path);
         $this->assertFalse(Storage::disk('local')->exists("users/{$user->id}"));
@@ -87,11 +92,20 @@ class DeleteAccountTest extends TestCase
         $other = User::factory()->create();
         $otherPlain = $other->createToken('Other phone')->plainTextToken;
         AuthCode::factory()->create(['user_id' => $other->id]);
+        $product = CatalogProduct::factory()->create();
+        $referencePrice = ReferencePrice::factory()->create(['catalog_product_id' => $product->id]);
+        PriceOverride::factory()->create(['user_id' => $user->id, 'catalog_product_id' => $product->id]);
+        $otherOverride = PriceOverride::factory()->create(['user_id' => $other->id, 'catalog_product_id' => $product->id]);
         $this->putFile($user);
         $otherPath = $this->putFile($other);
 
         Sanctum::actingAs($user);
         $this->deleteJson(self::URL, ['current_password' => self::PASSWORD])->assertNoContent();
+
+        $this->assertDatabaseHas('catalog_products', ['id' => $product->id]);
+        $this->assertDatabaseHas('reference_prices', ['id' => $referencePrice->id]);
+        $this->assertDatabaseHas('provinces', ['id' => $referencePrice->province_id]);
+        $this->assertDatabaseHas('price_overrides', ['id' => $otherOverride->id]);
 
         $this->assertDatabaseHas('users', ['id' => $other->id, 'email' => $other->email]);
         $this->assertSame(1, $this->tokenRows($other));

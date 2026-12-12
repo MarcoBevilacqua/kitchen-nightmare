@@ -240,4 +240,22 @@ class CatalogProductPricesTest extends TestCase
         $this->assertSame('2026-10-01', $row->catalog_reference_month->toDateString());
         $this->assertSame('Fonte Roma', $row->catalog_source_name);
     }
+
+    public function test_scope_keeps_the_computed_columns_when_the_caller_selects_columns_first(): void
+    {
+        $roma = $this->roma();
+        $user = User::factory()->create(['province_id' => $roma->id]);
+        $product = CatalogProduct::factory()->kg()->create();
+        $this->price($product, $roma, '2.0000');
+
+        $row = CatalogProduct::query()->select('catalog_products.id')->withPricesFor($user)->first();
+
+        $this->assertSame('2.0000', $row->effective_price);
+        $this->assertArrayNotHasKey('name', $row->getAttributes());
+        $this->assertSame(
+            ['2.0000'],
+            CatalogProduct::query()->withPricesFor($user)->orderBy('catalog_products.id')->get()->pluck('effective_price')->all(),
+        );
+        $this->assertSame('2.0000', CatalogProduct::query()->withPricesFor($user)->value('effective_price'));
+    }
 }

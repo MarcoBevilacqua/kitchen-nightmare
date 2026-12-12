@@ -6,8 +6,10 @@ use App\Http\Controllers\Api\V1\Auth\NewPasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetCodeController;
 use App\Http\Controllers\Api\V1\Auth\RegisteredUserController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
+use App\Http\Controllers\Api\V1\CatalogProductController;
 use App\Http\Controllers\Api\V1\EmailController;
 use App\Http\Controllers\Api\V1\PasswordController;
+use App\Http\Controllers\Api\V1\PriceOverrideController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ProvinceController;
 use Illuminate\Support\Facades\Route;
@@ -51,5 +53,11 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     Route::middleware(['auth:sanctum', 'verified'])->group(function (): void {
         Route::patch('/me', [ProfileController::class, 'update'])->name('me.update');
         Route::put('/me/password', [PasswordController::class, 'update'])->name('me.password.update');
+
+        // Spec 001: Reference prices and the User's own Overrides. No write routes for the catalog itself (AC-17).
+        Route::get('/catalog-products', [CatalogProductController::class, 'index'])->name('catalog-products.index');
+        Route::get('/catalog-products/{catalogProduct}', [CatalogProductController::class, 'show'])->name('catalog-products.show');
+        Route::put('/catalog-products/{catalogProduct}/override', [PriceOverrideController::class, 'update'])->name('catalog-products.override.update');
+        Route::delete('/catalog-products/{catalogProduct}/override', [PriceOverrideController::class, 'destroy'])->name('catalog-products.override.destroy');
     });
 });

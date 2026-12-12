@@ -36,6 +36,11 @@ Backend tests live under `tests/Feature/Api/V1/{Catalog,Province}/`, `tests/Feat
 
 - [ ] V Run `/spec-verify 001` limited to the MVP ACs (spec §10 Phase column; AC-9, AC-12, AC-29, AC-55, R6 and R9 only for their MVP parts). Spec status stays `planned` (phase 2 pending).
 
+## Follow-ups (outside the spec's ACs; run with `/spec-implement 001 F1`)
+
+- [ ] F1 [mobile] Readable text in dark mode (bug fix, app-wide incl. spec 000 screens; needs a regression test, CLAUDE.md). Cause: `app.json` has `"userInterfaceStyle": "automatic"` and `src/app/_layout.tsx` switches to the dark navigation theme, but screens and components use hard-coded light-theme colours (`#1c1c1c`, `#444`, `#6b6b6b`, `#1a56b0`, `#b3261e`…) and some `Text` has no colour (default black), so labels vanish on dark backgrounds. Fix: a small theme module `src/theme/colors.ts` with light and dark palettes (text, secondary text, link/primary, error, border, background, badge) and a `useThemeColors()` hook based on `useColorScheme()`; replace every hard-coded colour in `src/app/**` and `src/components/**` with theme tokens, and give every `Text` an explicit token colour; keep contrast at least WCAG AA (4.5:1 for body text) in both palettes. No new dependencies. Quick alternative if the user prefers: force light mode (`"userInterfaceStyle": "light"` and no dark navigation theme). Track end: `npm test`, `npm run lint`, `npm run typecheck`, then check on a phone in dark mode.
+  - test: `src/__tests__/theme/colors.test.ts` (both palettes define every token; contrast ratio ≥ 4.5 for text tokens on background); `src/__tests__/theme/dark-mode.test.tsx` (with `useColorScheme` mocked to `dark`, the Login, Reference price list and detail screens render text with dark-palette colours, none with the light-palette text colour); a lint-style test that fails if `src/app` or `src/components` contain a hex colour literal outside `src/theme/`
+
 ## Phase 2
 
 - [ ] P1 [api] Province change and events (old T4 parts, T8–T9 province parts). Event `EffectivePricesChanged` (`ShouldDispatchAfterCommit`), dispatched by `SetPriceOverride`/`RemovePriceOverride` when a row changed; Action `ChangeProvince`; `ChangeProvinceRequest`; `UserProvinceController@update`; route `PUT /me/province` (`v1.me.province.update`, `auth:sanctum`, `verified`). (AC-31, AC-32, AC-33, AC-34, AC-44 API, AC-45, AC-48 hook)

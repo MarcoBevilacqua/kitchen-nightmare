@@ -34,12 +34,17 @@ Backend tests live under `tests/Feature/Api/V1/{Catalog,Province}/`, `tests/Feat
 - [x] M4 [mobile] Delete account explanation without Personal reference prices (old T23; spec 000 AC-38 as amended). Track end: `npm test`, `npm run lint`, `npm run typecheck`. (000 AC-38)
   - test: `src/__tests__/screens/delete-account.test.tsx › AC-38 explains what is deleted` updated
 
-- [ ] V Run `/spec-verify 001` limited to the MVP ACs (spec §10 Phase column; AC-9, AC-12, AC-29, AC-55, R6 and R9 only for their MVP parts). Spec status stays `planned` (phase 2 pending).
+- [x] V Run `/spec-verify 001` limited to the MVP ACs (spec §10 Phase column; AC-9, AC-12, AC-29, AC-55, R6 and R9 only for their MVP parts). Spec status stays `planned` (phase 2 pending).
 
 ## Follow-ups (outside the spec's ACs; run with `/spec-implement 001 F1`)
 
 - [ ] F1 [mobile] Readable text in dark mode (bug fix, app-wide incl. spec 000 screens; needs a regression test, CLAUDE.md). Cause: `app.json` has `"userInterfaceStyle": "automatic"` and `src/app/_layout.tsx` switches to the dark navigation theme, but screens and components use hard-coded light-theme colours (`#1c1c1c`, `#444`, `#6b6b6b`, `#1a56b0`, `#b3261e`…) and some `Text` has no colour (default black), so labels vanish on dark backgrounds. Fix: a small theme module `src/theme/colors.ts` with light and dark palettes (text, secondary text, link/primary, error, border, background, badge) and a `useThemeColors()` hook based on `useColorScheme()`; replace every hard-coded colour in `src/app/**` and `src/components/**` with theme tokens, and give every `Text` an explicit token colour; keep contrast at least WCAG AA (4.5:1 for body text) in both palettes. No new dependencies. Quick alternative if the user prefers: force light mode (`"userInterfaceStyle": "light"` and no dark navigation theme). Track end: `npm test`, `npm run lint`, `npm run typecheck`, then check on a phone in dark mode.
   - test: `src/__tests__/theme/colors.test.ts` (both palettes define every token; contrast ratio ≥ 4.5 for text tokens on background); `src/__tests__/theme/dark-mode.test.tsx` (with `useColorScheme` mocked to `dark`, the Login, Reference price list and detail screens render text with dark-palette colours, none with the light-palette text colour); a lint-style test that fails if `src/app` or `src/components` contain a hex colour literal outside `src/theme/`
+
+- [ ] F2 [mobile] Detail screen keeps the Override's full precision (review 1 finding 1). `src/app/(app)/reference-prices/[id].tsx` pre-fills the price field with `formatAmount(user_price)`, which rounds to 2 decimals while the API stores up to 4: `0,3333` shows as `0,33` and is silently changed on the next save; a value below 0,005 shows as `0,00` and is rejected with 422. Pre-fill with the stored value in Italian format without rounding (trailing zeros beyond 2 decimals trimmed). (AC-3, AC-7)
+  - test: `src/__tests__/screens/reference-price-detail.test.tsx › AC-7 pre-fills the field with the full stored price` (`0.3333` → `0,3333`; `1.5000` → `1,50`; saving unchanged sends the same value)
+- [ ] F3 [api] `ProvinceSeeder` updates a row only when its name changed (`WHERE name IS DISTINCT FROM`), so re-runs leave `updated_at` alone (review 1 finding 2; plan §3). (R6)
+  - test: `tests/Feature/Database/ProvinceSeederTest` › re-run with the same file leaves `updated_at` unchanged
 
 ## Phase 2
 

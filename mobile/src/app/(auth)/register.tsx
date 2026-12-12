@@ -8,6 +8,7 @@ import { useRegister } from '../../auth/hooks';
 import { ConsentCheckbox } from '../../components/ConsentCheckbox';
 import { FormMessage } from '../../components/FormMessage';
 import { PasswordField } from '../../components/PasswordField';
+import { ProvincePicker } from '../../components/ProvincePicker';
 import { PasswordRulesHint } from '../../components/PasswordRulesHint';
 import { SubmitButton } from '../../components/SubmitButton';
 import { TextField } from '../../components/TextField';
@@ -20,8 +21,9 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [consent, setConsent] = useState(false);
+  const [province, setProvince] = useState<string | null>(null); // ISTAT code
   // Errors found on the device before calling the API; cleared on every new attempt.
-  const [clientErrors, setClientErrors] = useState<{ consent?: string; confirmation?: string }>({});
+  const [clientErrors, setClientErrors] = useState<{ consent?: string; confirmation?: string; province?: string }>({});
   const { mutate, isPending, error, reset } = useRegister();
   const countdown = useCountdown();
 
@@ -50,15 +52,19 @@ export default function RegisterScreen() {
       return;
     }
     reset();
-    const errors: { consent?: string; confirmation?: string } = {};
+    const errors: { consent?: string; confirmation?: string; province?: string } = {};
     if (!consent) {
       errors.consent = strings.consent.required;
     }
     if (password !== confirmation) {
       errors.confirmation = strings.fields.passwordMismatch;
     }
+    if (!province) {
+      errors.province = strings.province.required;
+    }
     setClientErrors(errors);
-    if (errors.consent || errors.confirmation) {
+    // `province` is re-checked here so TypeScript narrows it from `string | null` to `string` below.
+    if (errors.consent || errors.confirmation || errors.province || !province) {
       return;
     }
     mutate({
@@ -67,6 +73,7 @@ export default function RegisterScreen() {
       password,
       password_confirmation: confirmation,
       terms_accepted: consent,
+      province,
     });
   }
 
@@ -117,6 +124,11 @@ export default function RegisterScreen() {
           value={confirmation}
           onChangeText={setConfirmation}
           error={clientErrors.confirmation ?? serverError('password_confirmation')}
+        />
+        <ProvincePicker
+          value={province}
+          onChange={setProvince}
+          error={clientErrors.province ?? serverError('province')}
         />
         <ConsentCheckbox
           checked={consent}

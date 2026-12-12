@@ -234,6 +234,7 @@ describe('AC-44 going offline does not end the Session', () => {
       email_verified: true,
       email_verified_at: '2026-01-01T00:00:00Z',
       pending_email: null,
+      province: null,
       created_at: '2026-01-01T00:00:00Z',
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

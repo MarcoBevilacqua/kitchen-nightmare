@@ -49,6 +49,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     email_verified: false,
     email_verified_at: null,
     pending_email: null,
+    province: null,
     created_at: '2026-01-01T00:00:00Z',
     ...overrides,
   };

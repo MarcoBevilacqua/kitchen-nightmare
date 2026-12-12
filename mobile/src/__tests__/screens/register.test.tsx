@@ -28,6 +28,7 @@ import { AccessibilityInfo } from 'react-native';
 import type { ReactNode } from 'react';
 
 import * as authApi from '../../api/auth';
+import * as provincesApi from '../../api/provinces';
 import { ApiError } from '../../api/client';
 import type { NewSession, User } from '../../api/types';
 import { SessionProvider } from '../../auth/SessionProvider';
@@ -36,6 +37,7 @@ import { tokenStore } from '../../auth/tokenStore';
 import { strings } from '../../i18n/it';
 
 jest.mock('../../api/auth');
+jest.mock('../../api/provinces');
 jest.mock('../../auth/tokenStore', () => ({
   tokenStore: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));
@@ -52,6 +54,7 @@ jest.mock('expo-device', () => ({
 }));
 
 const register = jest.mocked(authApi.register);
+const listProvinces = jest.mocked(provincesApi.listProvinces);
 const tokenGet = jest.mocked(tokenStore.get);
 const tokenSet = jest.mocked(tokenStore.set);
 const tokenClear = jest.mocked(tokenStore.clear);
@@ -67,6 +70,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     email_verified: false,
     email_verified_at: null,
     pending_email: null,
+    province: null,
     created_at: '2026-01-01T00:00:00Z',
     ...overrides,
   };
@@ -80,6 +84,10 @@ function validationError(errors: Record<string, string[]>, body: unknown = null)
 
 beforeEach(() => {
   jest.resetAllMocks();
+  listProvinces.mockResolvedValue([
+    { code: '072', name: 'Bari' },
+    { code: '058', name: 'Roma' },
+  ]);
   mockModelName = 'Pixel 9';
   onlineManager.setOnline(true);
   tokenGet.mockResolvedValue(null);
@@ -94,13 +102,21 @@ async function openRegister() {
   await waitFor(() => expect(screen).toHavePathname('/register'));
 }
 
-type Form = { name: string; email: string; password: string; confirmation: string; consent: boolean };
+type Form = {
+  name: string;
+  email: string;
+  password: string;
+  confirmation: string;
+  consent: boolean;
+  province: string | null; // province name to pick in the modal, or null to leave it empty
+};
 const validForm: Form = {
   name: 'Mario Rossi',
   email: 'mario@example.com',
   password: 'correct horse battery',
   confirmation: 'correct horse battery',
   consent: true,
+  province: 'Roma',
 };
 
 async function fill(overrides: Partial<Form> = {}) {
@@ -109,6 +125,10 @@ async function fill(overrides: Partial<Form> = {}) {
   await fireEvent.changeText(screen.getByLabelText(strings.fields.email), form.email);
   await fireEvent.changeText(screen.getByLabelText(strings.fields.password), form.password);
   await fireEvent.changeText(screen.getByLabelText(strings.fields.confirmPassword), form.confirmation);
+  if (form.province) {
+    await fireEvent.press(screen.getByRole('button', { name: strings.province.label }));
+    await fireEvent.press(await screen.findByRole('button', { name: form.province }));
+  }
   if (form.consent) {
     await fireEvent.press(screen.getByRole('checkbox'));
   }
@@ -134,6 +154,7 @@ describe('AC-1 successful registration', () => {
       password: 'correct horse battery',
       password_confirmation: 'correct horse battery',
       terms_accepted: true,
+      province: '058',
       device_name: 'Pixel 9',
     });
     expect(tokenSet).toHaveBeenCalledWith('new-token');
@@ -383,6 +404,57 @@ describe('AC-2 invalid registration', () => {
   });
 });
 
+describe('AC-27 / AC-28 / AC-29 province', () => {
+  it('AC-27 the form has a Provincia picker', async () => {
+    await openRegister();
+
+    expect(screen.getByRole('button', { name: strings.province.label })).toBeOnTheScreen();
+  });
+
+  it('AC-27 sends the chosen province', async () => {
+    register.mockResolvedValue(newSession());
+    await openRegister();
+
+    await fill({ province: 'Bari' });
+    await submit();
+
+    await waitFor(() => expect(register).toHaveBeenCalledWith(expect.objectContaining({ province: '072' })));
+  });
+
+  it('AC-27 submitting without a province shows the required message and does not call the API', async () => {
+    await openRegister();
+
+    await fill({ province: null });
+    await submit();
+
+    expect(await screen.findByText(strings.province.required)).toBeOnTheScreen();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('AC-28 shows the province error next to the picker', async () => {
+    register.mockRejectedValue(validationError({ province: ['La provincia selezionata non è valida.'] }));
+    await openRegister();
+
+    await fill();
+    await submit();
+
+    expect(await screen.findByText('La provincia selezionata non è valida.')).toBeOnTheScreen();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('La provincia selezionata non è valida.');
+  });
+
+  it('AC-29 provinces failing to load offer a retry', async () => {
+    // A 4xx is not retried by the app's query client, so the error shows at once.
+    listProvinces.mockRejectedValueOnce(new ApiError(404, 'Not Found'));
+    await openRegister();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings.province.label }));
+    expect(await screen.findByText(strings.province.loadError)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings.common.retry }));
+    expect(await screen.findByRole('button', { name: 'Roma' })).toBeOnTheScreen();
+  });
+});
+
 describe('AC-3 email already registered', () => {
   const takenError = () =>
     validationError({ email: ['The email has already been taken.'] }, { email_taken: true });
@@ -454,6 +526,7 @@ describe('useRegister', () => {
     password: 'correct horse battery',
     password_confirmation: 'correct horse battery',
     terms_accepted: true,
+    province: '058',
   };
 
   it('AC-1 mutate calls register with the input plus the device model, then stores the session', async () => {

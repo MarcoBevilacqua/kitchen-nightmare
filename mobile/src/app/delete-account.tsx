@@ -39,6 +39,7 @@ export default function DeleteAccountScreen() {
             </View>
           ))}
         </View>
+        <Text>{strings.deleteAccount.catalogNote}</Text>
         <PasswordField
           purpose="current"
           label={strings.fields.currentPassword}

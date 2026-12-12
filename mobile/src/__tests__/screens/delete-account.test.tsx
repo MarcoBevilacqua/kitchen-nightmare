@@ -7,8 +7,8 @@
  *    `mutationFn` calls `deleteAccount({ current_password })` and, only when that succeeds, `endSession('account-deleted')`
  *    from `useSession()` (token cleared, notice 'account-deleted'). On failure the session is left untouched.
  *  - Screen (reachable for Verified and Unverified Users): shows `strings.deleteAccount.warning` and every item of
- *    `strings.deleteAccount.consequences` (NEW string: readonly array of 5 texts: account, Receipts with files,
- *    Personal reference prices, Overrides, Learned prices); PasswordField (purpose 'current', autoComplete
+ *    `strings.deleteAccount.consequences` (readonly array of 4 texts: account, Receipts with files,
+ *    Overrides, Learned prices) and `strings.deleteAccount.catalogNote` (shared catalog is kept); PasswordField (purpose 'current', autoComplete
  *    'current-password') labelled `strings.fields.currentPassword`; SubmitButton `strings.deleteAccount.submit`;
  *    a button `strings.common.cancel` that calls `router.back()` without calling the API.
  *    No extra confirmation step: typing the password and pressing the button is the confirmation (AC-38).
@@ -53,6 +53,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     email_verified: false,
     email_verified_at: null,
     pending_email: null,
+    province: null,
     created_at: '2026-01-01T00:00:00Z',
     ...overrides,
   };
@@ -97,10 +98,15 @@ describe('AC-38 explanation and password', () => {
     await openDeleteAccount();
 
     expect(screen.getByText(strings.deleteAccount.warning)).toBeOnTheScreen();
-    expect(strings.deleteAccount.consequences).toHaveLength(5);
+    // Amended by spec 001: no Personal reference prices; account, Receipts, Overrides, Learned prices.
+    expect(strings.deleteAccount.consequences).toHaveLength(4);
     for (const item of strings.deleteAccount.consequences) {
       expect(screen.getByText(item)).toBeOnTheScreen();
+      expect(item).not.toMatch(/riferimento/i);
     }
+    expect(screen.queryByText(/riferimento personali/i)).not.toBeOnTheScreen();
+    // The shared catalog is not deleted.
+    expect(screen.getByText(strings.deleteAccount.catalogNote)).toBeOnTheScreen();
     const password = screen.getByLabelText(strings.fields.currentPassword);
     expect(password.props.secureTextEntry).toBe(true);
     expect(password.props.autoComplete).toBe('current-password');

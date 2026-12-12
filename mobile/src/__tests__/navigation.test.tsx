@@ -41,6 +41,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     email_verified: true,
     email_verified_at: '2026-01-01T00:00:00Z',
     pending_email: null,
+    province: null,
     created_at: '2026-01-01T00:00:00Z',
     ...overrides,
   };
@@ -59,6 +60,13 @@ beforeEach(() => {
 describe('Guest', () => {
   it('AC-15 a Guest who opens the app lands on the Login screen', async () => {
     await renderRouter(APP_DIR, { initialUrl: '/' });
+
+    await waitFor(() => expect(screen).toHavePathname('/login'));
+    expect(getMe).not.toHaveBeenCalled();
+  });
+
+  it('AC-1 a Guest opening /reference-prices lands on Login', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/reference-prices' });
 
     await waitFor(() => expect(screen).toHavePathname('/login'));
     expect(getMe).not.toHaveBeenCalled();

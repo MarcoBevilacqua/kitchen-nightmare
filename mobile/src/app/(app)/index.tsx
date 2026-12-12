@@ -9,6 +9,9 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ title: 'Kitchen Nightmare' }} />
       <Text style={styles.title}>Kitchen Nightmare</Text>
+      <Link href="/reference-prices" style={styles.link}>
+        <Text>{strings.catalog.homeLink}</Text>
+      </Link>
       <Link href="/profile" style={styles.link}>
         <Text>{strings.profile.title}</Text>
       </Link>

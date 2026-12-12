@@ -72,6 +72,7 @@ export function useRegister() {
       password: string;
       password_confirmation: string;
       terms_accepted: boolean;
+      province: string; // ISTAT code chosen in the ProvincePicker
     }) => {
       const session = await register({ ...input, device_name: deviceName() });
       await signIn(session);

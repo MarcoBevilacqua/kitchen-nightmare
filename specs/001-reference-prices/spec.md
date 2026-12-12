@@ -34,6 +34,8 @@ The original idea that led to this feature is quoted in spec 002, section 1.
 
 ## 4. Acceptance criteria
 
+Delivery is split into an MVP and a phase 2 (decided 2026-12-12); the Phase column of section 10 says which phase delivers each AC. The wording of every AC is unchanged.
+
 ### Access
 - **AC-1** When a Guest tries to reach any Reference price screen or feature, the system shall refuse the request as "not signed in" and return no data, and the app shall show the Login screen (spec 000 AC-11).
 
@@ -170,48 +172,56 @@ Resolved 2026-12-12 with the user: a product that becomes unavailable after a Pr
 Resolved 2026-12-11 with the user (former Q1–Q9): licence shown as "Fonte: …" with the date, and the Operator confirms the licence before the first production import (R10, AC-9). Province is mandatory for every account, with a required Choose province screen and no skip (AC-42 to AC-44, R6). An older provincial price is kept with its date (AC-14, R8). The fallback is Roma's price, not a national average, and products priced in neither Province are not available (AC-38 to AC-40, R11). Warning outside exactly the lowest–highest range (AC-21, R9). Accepted unit spellings are listed in R4, and other suffixes are skipped (AC-12). A missing or inconsistent range means the average is imported with a warning (AC-24). Fixed Italian category names and a name filter (AC-46, AC-47). Official ISTAT Province list maintained by the Operator (R6). Resolved 2026-12-12: the fallback is fixed to Roma, not configurable (AC-41 removed, R11). Every import run is logged (AC-49 to AC-54, R12).
 
 ## 10. Traceability
-Original ids refer to the combined spec `001-grocery-receipt-extraction` before the split. The last column records the redesign of 2026-12-11 and 2026-12-12 (no Personal reference prices, MIMIT source, Province, Roma price, import log).
+Original ids refer to the combined spec `001-grocery-receipt-extraction` before the split. The third column records the redesign of 2026-12-11 and 2026-12-12 (no Personal reference prices, MIMIT source, Province, Roma price, import log). The Phase column records the delivery split of 2026-12-12: the MVP (minimum working prototype) first, then phase 2 (plan.md, "MVP slice").
 
-| AC | Original AC | 2026-12-11 / 2026-12-12 |
-|---|---|---|
-| AC-1 | AC-6 | unchanged |
-| ~~AC-2~~ | AC-34 | removed (Personal reference prices) |
-| AC-3 | AC-35 | reworded: Override price only |
-| ~~AC-4~~ | AC-36 | removed (duplicate Personal reference prices) |
-| AC-5 | AC-39 | reworded: available Catalog products with the Province price or the Roma price; hint moved to AC-20 |
-| AC-6 | AC-51 | reworded: Province chosen at registration |
-| AC-7 | AC-52 | reworded: Catalog product; applies in every Province |
-| AC-8 | AC-53 | reworded: back to the Province price or the Roma price |
-| AC-9 | AC-71 | extended: price range, "Fonte:" attribution |
-| AC-10 | AC-67 | reworded: MIMIT layout, per Province, fields used |
-| AC-11 | AC-68 | reworded: unit from the name suffix, name without suffix, range converted too |
-| AC-12 | AC-69 | extended: more skip reasons, warnings counted, report matches the Import run record |
-| AC-13 | AC-70 | reworded: per product and Province; name matching from 2026-12-09 |
-| AC-14 | AC-72 | reworded: per product and Province; no conversions; older prices keep their date |
-| ~~AC-15~~ | AC-73 | removed (conversion of Personal reference prices) |
-| AC-16 | AC-45 | reworded: Overrides and Learned prices only |
-| AC-17 | AC-61 | reworded: no catalog changes, no new products |
-| ~~AC-18~~ | — | new, then replaced by AC-38 (national average dropped) |
-| AC-19 to AC-25 | — | new |
-| ~~AC-26~~ | — | new, then removed (national average dropped) |
-| AC-27 to AC-34 | — | new |
-| ~~AC-35~~, ~~AC-36~~ | — | new, then replaced by AC-42 to AC-44 (Province mandatory) |
-| AC-37 to AC-40 | — | new (AC-38, AC-39 reworded 2026-12-12: fixed Roma) |
-| ~~AC-41~~ | — | new 2026-12-11, removed 2026-12-12 (no configurable fallback) |
-| AC-42 to AC-48 | — | new (AC-45, AC-48 reworded 2026-12-12: Province change only) |
-| AC-49 to AC-55 | — | new 2026-12-12 (import log) |
+| AC | Original AC | 2026-12-11 / 2026-12-12 | Phase |
+|---|---|---|---|
+| AC-1 | AC-6 | unchanged | MVP |
+| ~~AC-2~~ | AC-34 | removed (Personal reference prices) | — |
+| AC-3 | AC-35 | reworded: Override price only | MVP |
+| ~~AC-4~~ | AC-36 | removed (duplicate Personal reference prices) | — |
+| AC-5 | AC-39 | reworded: available Catalog products with the Province price or the Roma price; hint moved to AC-20 | MVP |
+| AC-6 | AC-51 | reworded: Province chosen at registration | MVP |
+| AC-7 | AC-52 | reworded: Catalog product; applies in every Province | MVP |
+| AC-8 | AC-53 | reworded: back to the Province price or the Roma price | MVP |
+| AC-9 | AC-71 | extended: price range, "Fonte:" attribution | MVP (range shown; the out-of-range warning is AC-21) |
+| AC-10 | AC-67 | reworded: MIMIT layout, per Province, fields used | MVP |
+| AC-11 | AC-68 | reworded: unit from the name suffix, name without suffix, range converted too | MVP |
+| AC-12 | AC-69 | extended: more skip reasons, warnings counted, report matches the Import run record | MVP (printed report); phase 2 (the stored Import run record it must match) |
+| AC-13 | AC-70 | reworded: per product and Province; name matching from 2026-12-09 | MVP |
+| AC-14 | AC-72 | reworded: per product and Province; no conversions; older prices keep their date | MVP |
+| ~~AC-15~~ | AC-73 | removed (conversion of Personal reference prices) | — |
+| AC-16 | AC-45 | reworded: Overrides and Learned prices only | MVP |
+| AC-17 | AC-61 | reworded: no catalog changes, no new products | MVP |
+| ~~AC-18~~ | — | new, then replaced by AC-38 (national average dropped) | — |
+| AC-19 to AC-21 | — | new | phase 2 |
+| AC-22 to AC-25 | — | new | MVP |
+| ~~AC-26~~ | — | new, then removed (national average dropped) | — |
+| AC-27 to AC-29 | — | new | MVP (AC-29: the Create account screen; the Choose province screen and the change-Province action come in phase 2) |
+| AC-30 to AC-34 | — | new | phase 2 |
+| ~~AC-35~~, ~~AC-36~~ | — | new, then replaced by AC-42 to AC-44 (Province mandatory) | — |
+| AC-37 to AC-40 | — | new (AC-38, AC-39 reworded 2026-12-12: fixed Roma) | MVP |
+| ~~AC-41~~ | — | new 2026-12-11, removed 2026-12-12 (no configurable fallback) | — |
+| AC-42 to AC-46 | — | new (AC-45 reworded 2026-12-12: Province change only) | phase 2 |
+| AC-47 | — | new | MVP |
+| AC-48 | — | new (reworded 2026-12-12: Province change only) | phase 2 |
+| AC-49 to AC-54 | — | new 2026-12-12 (import log) | phase 2 |
+| AC-55 | — | new 2026-12-12 (import log) | MVP (refusal); phase 2 (the `failed` Import run record) |
 
-| Rule | Original rule | 2026-12-11 / 2026-12-12 |
-|---|---|---|
-| R1 | R9 | reworded: Province price, then Roma price, else product not available |
-| R2 | R9a (plus the "periodic refresh" sentence from R9b) | reworded: MIMIT, not the only source name |
-| ~~R3~~ | R9b | removed |
-| R4 | R12 | extended: hg, unit read from the name suffix, accepted spellings |
-| R5, R6 | — | new |
-| ~~R7~~ | — | new, then removed (national average dropped) |
-| R8 to R10 | — | new (R8 extended 2026-12-12: failed run changes nothing) |
-| R11 | — | new; reworded 2026-12-12: fixed Roma, not configurable |
-| R12 | — | new 2026-12-12 (import log) |
+| Rule | Original rule | 2026-12-11 / 2026-12-12 | Phase |
+|---|---|---|---|
+| R1 | R9 | reworded: Province price, then Roma price, else product not available | MVP |
+| R2 | R9a (plus the "periodic refresh" sentence from R9b) | reworded: MIMIT, not the only source name | MVP |
+| ~~R3~~ | R9b | removed | — |
+| R4 | R12 | extended: hg, unit read from the name suffix, accepted spellings | MVP |
+| R5 | — | new | MVP |
+| R6 | — | new | MVP (Province required at registration); phase 2 (change, never removed, gate for accounts without one, official full list) |
+| ~~R7~~ | — | new, then removed (national average dropped) | — |
+| R8 | — | new (extended 2026-12-12: failed run changes nothing) | MVP |
+| R9 | — | new | MVP (range shown); phase 2 (warning) |
+| R10 | — | new | MVP |
+| R11 | — | new; reworded 2026-12-12: fixed Roma, not configurable | MVP |
+| R12 | — | new 2026-12-12 (import log) | phase 2 |
 
 ## 11. Changelog
 - 2026-12-07: created as part of combined spec 001-grocery-receipt-extraction (Q1–Q32 clarified with user)
@@ -227,3 +237,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 - 2026-12-12: Approved by the user.
 - 2026-12-12: Planned for the redesign: plan.md (status draft) and tasks.md rewritten from scratch (T1–T24). Open technical questions Q1–Q8 in plan §9 (Q1 official ISTAT Province file blocks only T14; Q2 proposes a "price out of range" skip reason for AC-12; Q8 AC-34/AC-48 verified with spec 002).
 - 2026-12-12: Plan approved by the user (plan.md status approved, db review folded in). AC-12 amended (plan Q2): a row whose converted average price rounds to zero or reaches 100 000 € is skipped with the reason "price out of range". A failed import run keeps only its failure message, with all counts 0 and no skipped or warning rows (plan Q3, consistent with AC-49 to AC-51). The official ISTAT Province list file will be provided by the user.
+- 2026-12-12: Delivery split into an MVP and a phase 2, decided by the user (status stays planned; no AC reworded). MVP: AC-1, AC-3, AC-5 to AC-14, AC-16, AC-17, AC-22 to AC-25, AC-27 to AC-29, AC-37 to AC-40, AC-47, AC-55, and R1, R2, R4, R5, R8, R10, R11 (AC-9 and R9: range shown, no warning; AC-12: printed report without the stored record; AC-55: refusal without the record). Phase 2: AC-19 to AC-21, AC-30 to AC-34, AC-42 to AC-46, AC-48, AC-49 to AC-54, R12, and the remaining parts of AC-12, AC-29, AC-55, R6 and R9. Phase column added to section 10; plan.md "MVP slice" and tasks.md rewritten.

@@ -1,10 +1,10 @@
 ---
 id: 002
 title: Grocery receipt extraction
-status: approved              # draft | approved | planned | in-progress | done | rejected
+status: planned               # draft | approved | planned | in-progress | done | rejected
 owner: TBD
 created: 2026-12-07
-updated: 2026-12-12
+updated: 2026-12-13
 related: ["000", "001", "003"]  # other spec ids
 ---
 
@@ -133,7 +133,7 @@ Phase decisions (user, 2026-12-12):
 - R10. Reopening a Receipt never recomputes its estimates by itself (AC-37).
 - R11. Possible duplicate = another of the User's Receipts (not `failed`) with the same store name, purchase date and printed total, all three present. It is only a warning.
 - R12. Void and return lines (`STORNO`, `RESO`) are never applied automatically. They are shown as Unrecognised lines. The User resolves them by discarding them and correcting or deleting the cancelled item line by hand. Item lines can never have a negative price.
-- R13. Description-to-Catalog-product links are remembered per User and per exact printed description. Lines can only be linked to Catalog products of the Starter catalog that are available to the User (spec 001 AC-39, AC-40). Other items stay unlinked (AC-14).
+- R13. Description-to-Catalog-product links are remembered per User and per printed description, ignoring differences in letter case, spacing and accent encoding (as spec 001's name matching). Lines can only be linked to Catalog products of the Starter catalog that are available to the User (spec 001 AC-39, AC-40). Other items stay unlinked (AC-14).
 - R14. **Extraction service** (decided 2026-12-12). Receipts are read by a hosted AI model that reads the receipt image directly and returns its lines; the specific provider and model are chosen in the plan. The provider must not use the files for training, must keep no copy or keep one only briefly, and must process the data in the EU where it offers that option. Only the backend sends files to the service, never the app, and only the file is sent, with no User identifiers. The service must be replaceable by another one without changing this spec. The notice of AC-50 names the provider in use.
 
 ## 6. UX notes
@@ -254,3 +254,5 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 - 2026-12-12: Delivery split into an MVP and a later phase proposed; status back to draft until the user approves the split again (no AC reworded or renumbered). MVP: AC-1 to AC-18, AC-20 to AC-22, AC-25 to AC-33, AC-35, AC-36, AC-38, AC-42 to AC-44, AC-48 to AC-50, and R1 to R8, R12, R13 (AC-20, AC-21, AC-44, AC-48, AC-49 and R6 partly, see section 10). Later: AC-19, AC-23, AC-24, AC-34, AC-37, AC-39, AC-40, AC-45 to AC-47, R9 to R11, and the remaining parts. AC-37, AC-39 and AC-40 are scheduled with spec 001 phase 2. Phase tags added to section 4 and a Phase column to section 10, with the dependencies on spec 001 phase 2 and from spec 003. Open questions Q1 to Q9 added (Q1: choice of the external extraction service, to be decided before planning).
 - 2026-12-12: Open questions Q1 to Q9 answered by the user (status stays draft for the user's review; no AC reworded or renumbered). Q1: new R14, receipts are read by a hosted AI model that reads the image directly, called only by the backend and replaceable, with no training on the files, no copy kept or only briefly, EU processing where offered, and the provider named in the AC-50 notice; the provider and model are chosen in the plan. Section 7 security, performance and accuracy updated, section 8 excludes in-app and self-hosted reading, R14 added to section 10. Q2 to Q9: the suggested defaults are accepted and written as phase decisions in section 4. Section 9 emptied.
 - 2026-12-13: MVP/later split and answers approved by the user.
+- 2026-12-13: Planned: plan.md (status draft) and tasks.md written. MVP tasks A1–A8, M1–M6, V; later-phase tasks P1–P10, PV. Provider Anthropic Claude (`claude-opus-5-5`) behind a replaceable `ReceiptExtractor` interface (R14); HEIC accepted and converted on the server. Open decisions D1–D5 in plan §9; Composer and Expo dependencies need approval (plan §10).
+- 2026-12-13: Plan approved. R13 amended by the user (plan D6): remembered links ignore letter case, spacing and accent encoding ("COCA COLA" = "Coca Cola").

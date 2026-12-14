@@ -1,6 +1,7 @@
 /** Spec 002, M4: receipt detail by status `src/app/(app)/receipts/[id]/index.tsx`. Receipts API mocked. */
 import { onlineManager } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { Alert, type AlertButton } from 'react-native';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import * as authApi from '../../api/auth';
@@ -20,9 +21,9 @@ jest.mock('expo-device', () => ({ modelName: 'Pixel 9' }));
 const getMe = jest.mocked(authApi.getMe);
 const getReceipt = jest.mocked(receiptsApi.getReceipt);
 const confirmReceipt = jest.mocked(receiptsApi.confirmReceipt);
-const updateReceiptLine = jest.mocked(receiptsApi.updateReceiptLine);
 const deleteReceiptLine = jest.mocked(receiptsApi.deleteReceiptLine);
 const tokenGet = jest.mocked(tokenStore.get);
+let alertSpy: jest.SpyInstance;
 
 const APP_DIR = 'src/app';
 
@@ -85,7 +86,14 @@ beforeEach(() => {
   onlineManager.setOnline(true);
   tokenGet.mockResolvedValue('stored-token');
   getMe.mockResolvedValue(user);
+  alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
+
+/** Presses the destructive button of the last Alert (the native dialog is not rendered in tests). */
+async function confirmAlert() {
+  const buttons = alertSpy.mock.calls.at(-1)?.[2] as AlertButton[];
+  await buttons.find((button) => button.style === 'destructive')?.onPress?.();
+}
 
 async function openDetail() {
   await renderRouter(APP_DIR, { initialUrl: '/receipts/r1' });
@@ -156,21 +164,67 @@ describe('Receipt detail: to review', () => {
     expect(screen.getByText('Data non disponibile')).toBeOnTheScreen();
   });
 
-  it('AC-25 Modifica opens the edit screen', async () => {
+  // M7 (2026-12-14): review edits are out of the MVP (task P13 re-enables them).
+  it('AC-25 every line offers Elimina and no edit action', async () => {
+    getReceipt.mockResolvedValue(makeReceipt({ lines: [makeLine(), unrecognised('u1'), unrecognised('u2', { is_void_or_return: true })] }));
+    await openDetail();
+
+    await screen.findByText('RAW u2');
+    expect(screen.getAllByText('Elimina')).toHaveLength(3);
+    expect(screen.queryByText('Modifica')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Aggiungi riga')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Converti in articolo')).not.toBeOnTheScreen();
+    // The item row is not pressable any more: no route to the line edit screen.
+    expect(screen.queryByRole('button', { name: /COCA COLA/ })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('COCA COLA 4X660ML'));
+    expect(screen).toHavePathname('/receipts/r1');
+  });
+
+  it('AC-25 Elimina asks for confirmation and removes the line', async () => {
+    getReceipt.mockResolvedValue(makeReceipt({ lines: [makeLine(), makeLine({ id: 'l2', description: 'MELE' })] }));
+    deleteReceiptLine.mockResolvedValue(makeReceipt({ lines: [makeLine({ id: 'l2', description: 'MELE' })] }));
+    await openDetail();
+
+    await fireEvent.press((await screen.findAllByText('Elimina'))[0]);
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(deleteReceiptLine).not.toHaveBeenCalled();
+    await confirmAlert();
+    await waitFor(() => expect(deleteReceiptLine).toHaveBeenCalledWith('r1', 'l1'));
+    await waitFor(() => expect(screen.queryByText('COCA COLA 4X660ML')).not.toBeOnTheScreen());
+    expect(screen.getByText('MELE')).toBeOnTheScreen();
+  });
+
+  it('AC-25 cancelling the confirmation keeps the line', async () => {
     getReceipt.mockResolvedValue(makeReceipt());
     await openDetail();
 
-    await fireEvent.press(await screen.findByText('Modifica'));
-
-    await waitFor(() => expect(screen).toHavePathname('/receipts/r1/edit'));
+    await fireEvent.press(await screen.findByText('Elimina'));
+    const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[];
+    expect(buttons.find((button) => button.style === 'cancel')).toBeDefined();
+    expect(deleteReceiptLine).not.toHaveBeenCalled();
   });
 
-  it('AC-20 shows Nessun articolo trovato and Aggiungi riga', async () => {
+  it('409 on delete shows the message and refreshes', async () => {
+    getReceipt.mockResolvedValue(makeReceipt());
+    deleteReceiptLine.mockRejectedValue(
+      new ApiError(409, 'Lo scontrino non è modificabile in questo stato.', {}, { code: 'receipt_not_editable' }),
+    );
+    await openDetail();
+
+    await fireEvent.press(await screen.findByText('Elimina'));
+    await confirmAlert();
+
+    expect(await screen.findByText('Lo scontrino non è modificabile in questo stato.')).toBeOnTheScreen();
+    await waitFor(() => expect(getReceipt).toHaveBeenCalledTimes(2));
+  });
+
+  it('AC-20 empty receipt shows no Aggiungi riga', async () => {
     getReceipt.mockResolvedValue(makeReceipt({ lines: [], items_count: 0, computed_total: '0.00' }));
     await openDetail();
 
     expect(await screen.findByText('Nessun articolo trovato su questo scontrino')).toBeOnTheScreen();
-    expect(screen.getByText('Aggiungi riga')).toBeOnTheScreen();
+    expect(screen.queryByText('Aggiungi riga')).not.toBeOnTheScreen();
   });
 
   it('AC-18 groups unrecognised lines under Righe da risolvere with their raw text', async () => {
@@ -182,34 +236,13 @@ describe('Receipt detail: to review', () => {
     expect(screen.getByText('Da risolvere')).toBeOnTheScreen();
   });
 
-  it('AC-26 void lines offer only Elimina', async () => {
-    getReceipt.mockResolvedValue(makeReceipt({ lines: [unrecognised('u1'), unrecognised('u2', { is_void_or_return: true })] }));
-    await openDetail();
-
-    await screen.findByText('RAW u2');
-    expect(screen.getAllByText('Converti in articolo')).toHaveLength(1);
-    expect(screen.getAllByText('Elimina')).toHaveLength(2);
-  });
-
-  it('AC-26 Converti in articolo converts the line', async () => {
-    getReceipt.mockResolvedValue(makeReceipt({ lines: [unrecognised('u1')] }));
-    updateReceiptLine.mockResolvedValue(makeReceipt({ lines: [makeLine({ id: 'u1', description: 'RAW u1' })] }));
-    await openDetail();
-
-    await fireEvent.press(await screen.findByText('Converti in articolo'));
-
-    await waitFor(() => expect(updateReceiptLine).toHaveBeenCalledWith('r1', 'u1', { kind: 'item' }));
-    // The raw text is shown before and after, so wait for the group to go away.
-    await waitFor(() => expect(screen.queryByText('Righe da risolvere')).not.toBeOnTheScreen());
-    expect(screen.getByText('RAW u1')).toBeOnTheScreen();
-  });
-
-  it('AC-26 Elimina discards the line', async () => {
+  it('AC-26 Elimina discards an unrecognised line', async () => {
     getReceipt.mockResolvedValue(makeReceipt({ lines: [unrecognised('u1')] }));
     deleteReceiptLine.mockResolvedValue(makeReceipt({ lines: [] }));
     await openDetail();
 
     await fireEvent.press(await screen.findByText('Elimina'));
+    await confirmAlert();
 
     await waitFor(() => expect(deleteReceiptLine).toHaveBeenCalledWith('r1', 'u1'));
     expect(await screen.findByText('Nessun articolo trovato su questo scontrino')).toBeOnTheScreen();
@@ -230,7 +263,7 @@ describe('Receipt detail: to review', () => {
     getReceipt.mockResolvedValue(makeReceipt({ lines: [unrecognised('u1')] }));
     confirmReceipt.mockRejectedValue(
       new ApiError(422, 'Correggi le righe evidenziate.', {
-        'lines.u1.kind': ['Riga non riconosciuta: convertila in articolo o eliminala.'],
+        'lines.u1.kind': ['Riga non riconosciuta: eliminala.'],
       }),
     );
     await openDetail();
@@ -238,7 +271,7 @@ describe('Receipt detail: to review', () => {
     await fireEvent.press(await screen.findByText('Conferma'));
 
     expect(await screen.findByText('Correggi le righe evidenziate.')).toBeOnTheScreen();
-    expect(screen.getByText('Riga non riconosciuta: convertila in articolo o eliminala.')).toBeOnTheScreen();
+    expect(screen.getByText('Riga non riconosciuta: eliminala.')).toBeOnTheScreen();
     expect(screen.getByText('Da risolvere')).toBeOnTheScreen();
   });
 

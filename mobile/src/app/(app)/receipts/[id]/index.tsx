@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../../../api/client';
 import { formErrorMessage } from '../../../../api/errors';
@@ -12,6 +12,7 @@ import { SubmitButton } from '../../../../components/SubmitButton';
 import { strings } from '../../../../i18n/it';
 import { lineErrors } from '../../../../receipts/confirmErrors';
 import { useConfirmReceipt, useDeleteReceiptLine, useReceipt, useUpdateReceiptLine } from '../../../../receipts/hooks';
+import { REVIEW_EDITS_ENABLED } from '../../../../receipts/features';
 import { useThemeColors } from '../../../../theme/colors';
 
 // `as Href`: the route has a dynamic segment built from a string, which typed routes cannot check.
@@ -50,29 +51,38 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
 
   const confirmMessage =
     confirm.error instanceof ApiError ? (formErrorMessage(confirm.error) ?? confirm.error.message) : formErrorMessage(confirm.error);
-  const actionError = formErrorMessage(convert.error) ?? formErrorMessage(discard.error);
+  // 4xx (e.g. 409 "not editable") has no generic text in formErrorMessage, so fall back to the server message.
+  const mutationMessage = (error: ApiError | null) => (error ? (formErrorMessage(error) ?? error.message) : null);
+  const actionError = mutationMessage(convert.error) ?? mutationMessage(discard.error);
+
+  // Native confirmation dialog; the destructive button runs the delete (409 is shown via `actionError`).
+  const confirmDelete = (line: ReceiptLine) =>
+    Alert.alert(strings.receipts.line.deleteTitle, strings.receipts.line.deleteMessage, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: strings.receipts.deleteLine, style: 'destructive', onPress: () => discard.mutate(line.id) },
+    ]);
 
   const row = (line: ReceiptLine) => (
     <View key={line.id} onLayout={(event) => (rowY.current[line.id] = event.nativeEvent.layout.y)}>
       <ReceiptLineRow
         line={line}
         errors={errorsByLine[line.id]}
-        onPress={isReview && line.kind === 'item' ? () => router.push(`/receipts/${receipt.id}/lines/${line.id}`) : undefined}
+        onPress={REVIEW_EDITS_ENABLED && isReview && line.kind === 'item' ? () => router.push(`/receipts/${receipt.id}/lines/${line.id}`) : undefined}
       >
-        {isReview && line.kind === 'unrecognised' ? (
+        {isReview ? (
           <View style={styles.actions}>
-            {line.is_void_or_return ? null : (
+            {REVIEW_EDITS_ENABLED && line.kind === 'unrecognised' && !line.is_void_or_return ? (
               <SubmitButton
                 title={strings.receipts.convertToItem}
                 loading={convert.isPending}
                 onPress={() => convert.mutate({ lineId: line.id, payload: { kind: 'item' } })}
               />
-            )}
+            ) : null}
             <SubmitButton
               title={strings.receipts.deleteLine}
               variant="destructive"
               loading={discard.isPending}
-              onPress={() => discard.mutate(line.id)}
+              onPress={() => confirmDelete(line)}
             />
           </View>
         ) : null}
@@ -83,7 +93,7 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
   return (
     <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <ReceiptHeader receipt={receipt} />
-      {isReview ? <SubmitButton title={strings.receipts.edit} onPress={() => router.push(`/receipts/${receipt.id}/edit`)} /> : null}
+      {isReview && REVIEW_EDITS_ENABLED ? <SubmitButton title={strings.receipts.edit} onPress={() => router.push(`/receipts/${receipt.id}/edit`)} /> : null}
       <FormMessage message={actionError} type="error" />
 
       {lines.length === 0 ? <Text style={[styles.empty, { color: colors.text }]}>{strings.receipts.noItems}</Text> : null}
@@ -98,7 +108,9 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
 
       {isReview ? (
         <>
-          <SubmitButton title={strings.receipts.addLine} onPress={() => router.push(`/receipts/${receipt.id}/lines/new`)} />
+          {REVIEW_EDITS_ENABLED ? (
+            <SubmitButton title={strings.receipts.addLine} onPress={() => router.push(`/receipts/${receipt.id}/lines/new`)} />
+          ) : null}
           <FormMessage message={confirmMessage} type="error" />
           <SubmitButton title={strings.receipts.confirm} loading={confirm.isPending} onPress={() => confirm.mutate()} />
         </>

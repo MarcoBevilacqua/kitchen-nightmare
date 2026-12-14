@@ -70,27 +70,27 @@ Phase decisions (user, 2026-12-12):
 - **AC-17** When a line is a Non-item line (subtotal, total, VAT summary, payment method, change, header or footer text), the system shall not record it as a purchased item. [MVP]
 - **AC-18** If a line cannot be classified as a Purchased item line, a Discount line or a Non-item line, then the system shall show it as an Unrecognised line with its raw text, and shall leave it out of the receipt's computed total. [MVP]
 - **AC-19** When the printed total has been read and the sum of the net line prices differs from it by more than €0,01, the system shall show a warning giving both amounts and the difference. [later]
-- **AC-20** If the file can be read but no Purchased item line is found, then the system shall set the Receipt to status `to review` with no lines and show the message "No items found on this receipt", with options to add lines by hand or to delete the Receipt. [MVP]
+- **AC-20** If the file can be read but no Purchased item line is found, then the system shall set the Receipt to status `to review` with no lines and show the message "No items found on this receipt", with options to add lines by hand or to delete the Receipt. [MVP: status and message; adding by hand and deleting later]
 - **AC-21** If extraction fails (unreadable file or processing error), then the system shall set the Receipt to status `failed`, show an error message, and offer to retry extraction or delete the Receipt. Retry is offered only while the original file is still kept (AC-24). [MVP]
 - **AC-22** When a line is a void or return line (e.g. containing `STORNO` or `RESO`), the system shall show it as an Unrecognised line with its raw text and shall not apply it to any other line. [MVP]
 - **AC-23** When extraction finishes and the same User already has another Receipt (not `failed`) with the same store name, purchase date and printed total, the system shall show a "possible duplicate" warning with a link to the existing Receipt, and shall still allow review and confirmation. If any of the three values is empty, the system shall not show this warning. [later]
 - **AC-24** If a Receipt in status `failed` no longer has its original file (deleted after 120 days, AC-46), then the system shall not offer retry, and shall offer instead to add lines by hand (which moves the Receipt to `to review`) or to delete the Receipt. [later]
 
 ### Review and confirmation
-- **AC-25** While a Receipt is in status `to review`, the system shall let its owner edit the description, quantity, unit and price of any line, delete any line, add a new line, and edit the store name, purchase date and total. [MVP]
-- **AC-26** While a Receipt is in status `to review`, the system shall let its owner turn an Unrecognised line into a Purchased item line or discard it. Void or return lines (`STORNO`, `RESO`) can only be discarded (AC-38). [MVP]
-- **AC-27** When the owner links a Purchased item line that has no explicit quantity to a Catalog product during review, the system shall compute the estimated quantity as described in AC-13 and remember the link for future receipts of that User (AC-15). [MVP]
-- **AC-28** When the owner changes the price of a line whose Quantity source is `estimated`, the system shall recompute the estimated quantity. [MVP]
-- **AC-29** When the owner types a quantity by hand on any line, the system shall set that line's Quantity source to `user-entered`. [MVP]
+- **AC-25** While a Receipt is in status `to review`, the system shall let its owner edit the description, quantity, unit and price of any line, delete any line, add a new line, and edit the store name, purchase date and total. [MVP: delete a line; editing and adding later]
+- **AC-26** While a Receipt is in status `to review`, the system shall let its owner turn an Unrecognised line into a Purchased item line or discard it. Void or return lines (`STORNO`, `RESO`) can only be discarded (AC-38). [MVP: discard; turning into an item later]
+- **AC-27** When the owner links a Purchased item line that has no explicit quantity to a Catalog product during review, the system shall compute the estimated quantity as described in AC-13 and remember the link for future receipts of that User (AC-15). [later]
+- **AC-28** When the owner changes the price of a line whose Quantity source is `estimated`, the system shall recompute the estimated quantity. [later]
+- **AC-29** When the owner types a quantity by hand on any line, the system shall set that line's Quantity source to `user-entered`. [later]
 - **AC-30** When the owner confirms a Receipt in status `to review` and all lines are valid, the system shall save the Receipt with status `confirmed` and show it in the receipt history. [MVP]
 - **AC-31** If the owner tries to confirm a Receipt that still has Unrecognised lines (including void or return lines), then the system shall block confirmation and highlight those lines. [MVP]
 - **AC-32** If the owner tries to confirm a Receipt that has a Purchased item line with an empty description, a missing or negative price, or a quantity that is not positive, then the system shall block confirmation and show an error on each invalid line. [MVP]
-- **AC-33** When the owner leaves the review without confirming, the system shall keep the Receipt in status `to review` and keep the edits made so far, so that the owner can resume later. [MVP]
+- **AC-33** When the owner leaves the review without confirming, the system shall keep the Receipt in status `to review` and keep the edits made so far, so that the owner can resume later. [MVP: deleted lines stay deleted]
 - **AC-34** When the owner reopens a Receipt in status `confirmed`, the system shall set it back to status `to review`. From then on it shall behave like any Receipt in `to review` (AC-25 to AC-33, AC-36, AC-38) until it is confirmed again. [later]
 - **AC-35** Wherever a quantity is shown (during review and after confirmation), the system shall visibly label quantities whose Quantity source is `estimated` as "estimated", and show `unknown` quantities as "—" with the label "quantity unknown". [MVP]
 - **AC-36** If the purchase date is empty when the owner confirms an otherwise valid Receipt, then the system shall confirm it with no purchase date and show "date not available" wherever the date appears. [MVP]
 - **AC-37** When the owner reopens a confirmed Receipt, the system shall not recompute its estimated quantities. An estimated quantity on a reopened Receipt shall change only when that line's price changes (AC-28) or the User's Effective reference price for its linked Catalog product changes (AC-40). [later]
-- **AC-38** If the owner enters a negative price on a Purchased item line, then the system shall reject the value with the message that item prices cannot be negative. A void or return line (`STORNO`, `RESO`) can only be discarded (AC-26), and the cancelled item line is corrected or deleted by hand. [MVP]
+- **AC-38** If the owner enters a negative price on a Purchased item line, then the system shall reject the value with the message that item prices cannot be negative. A void or return line (`STORNO`, `RESO`) can only be discarded (AC-26), and the cancelled item line is corrected or deleted by hand. [later; in the MVP the cancelled item line can only be deleted]
 
 ### Effect of Reference price changes on Receipts
 - **AC-39** When a User's Effective reference price for a Catalog product changes for any reason (Override set, changed or removed, Learned price from spec 003, change of the User's Province, Starter catalog update, or a new Roma price after an import), the system shall not change the lines of any Receipt in status `confirmed`. [later]
@@ -177,7 +177,7 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 
 **Dependencies on spec 001 phase 2:** AC-39 and AC-40 (and AC-37, which refers to AC-40) react to changes of the Effective reference price that spec 001 phase 2 delivers (Province change, spec 001 AC-31, AC-34, AC-48, and the notification of price changes after an Override change or an import). They are scheduled together with spec 001 phase 2.
 
-**Needed by spec 003:** 003 AC-1 to AC-3 and AC-6 need, from the MVP: confirmed Receipts (AC-30), lines linked to Catalog products (AC-13, AC-15, AC-27), `explicit` and `user-entered` quantities with their units (AC-10 to AC-12, AC-29, R2 to R4), net prices after discounts (AC-16, R5) and excluded void lines (AC-22). 003 AC-4, AC-5 and AC-7 need reopening (AC-34) and deleting (AC-45) a Receipt, which are later, so those three wait for the later phase of this spec.
+**Needed by spec 003:** 003 AC-1 to AC-3 and AC-6 need, from the MVP: confirmed Receipts (AC-30), lines linked to Catalog products (AC-13, AC-15; AC-27 manual links only from the later phase), `explicit` and `user-entered` quantities with their units (AC-10 to AC-12, AC-29, R2 to R4), net prices after discounts (AC-16, R5) and excluded void lines (AC-22). 003 AC-4, AC-5 and AC-7 need reopening (AC-34) and deleting (AC-45) a Receipt, which are later, so those three wait for the later phase of this spec.
 
 | New AC | Original AC | Note | Phase |
 |---|---|---|---|
@@ -200,25 +200,25 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 | AC-17 | AC-17 | | MVP |
 | AC-18 | AC-18 | | MVP |
 | AC-19 | AC-19 | | later |
-| AC-20 | AC-20 | | MVP (status, message, add lines by hand); later (delete, with AC-45) |
+| AC-20 | AC-20 | | MVP (status, message); later (add lines by hand, delete, with AC-45) |
 | AC-21 | AC-21 | | MVP (status `failed` and the error message); later (retry and delete, with AC-24 and AC-45) |
 | AC-22 | AC-48 | | MVP |
 | AC-23 | AC-49 | | later |
 | AC-24 | AC-62 | | later |
-| AC-25 | AC-22 | | MVP |
-| AC-26 | AC-23 | | MVP |
-| AC-27 | AC-24 | | MVP |
-| AC-28 | AC-25 | | MVP |
-| AC-29 | AC-26 | | MVP |
+| AC-25 | AC-22 | | MVP (delete a line); later (edit lines and header, add a line) |
+| AC-26 | AC-23 | | MVP (discard); later (turn into an item) |
+| AC-27 | AC-24 | | later |
+| AC-28 | AC-25 | | later |
+| AC-29 | AC-26 | | later |
 | AC-30 | AC-27 | | MVP |
 | AC-31 | AC-28 | | MVP |
 | AC-32 | AC-29 | | MVP |
-| AC-33 | AC-31 | | MVP |
+| AC-33 | AC-31 | | MVP (deletions kept); later (all edits) |
 | AC-34 | AC-32 | | later |
 | AC-35 | AC-33 | | MVP |
 | AC-36 | AC-50 | | MVP |
 | AC-37 | AC-63 | | later (with AC-34; its AC-40 part with spec 001 phase 2) |
-| AC-38 | AC-64 | | MVP |
+| AC-38 | AC-64 | | later |
 | AC-39 | AC-37 | | later (with spec 001 phase 2; confirmed Receipts are not changed in the MVP either, see the section 4 phase decisions) |
 | AC-40 | AC-38 | | later (with spec 001 phase 2) |
 | ~~AC-41~~ | AC-73 | split: transfer of remembered description links and receipt-line links (conversion itself was spec 001 AC-15); removed 2026-12-11 | — |
@@ -228,7 +228,7 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 | AC-45 | AC-43 | | later |
 | AC-46 | AC-59 | | later |
 | AC-47 | AC-60 | | later |
-| AC-48 | AC-44 | | MVP (view, edit, confirm, original file); later (reopen, retry, delete, as those actions arrive) |
+| AC-48 | AC-44 | | MVP (view, delete a line, confirm, original file); later (edit, reopen, retry, delete, as those actions arrive) |
 | AC-49 | AC-46 | | MVP (only the owner can download); later (not served after deletion, with AC-46) |
 | AC-50 | AC-47 | | MVP |
 
@@ -257,3 +257,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 - 2026-12-13: Planned: plan.md (status draft) and tasks.md written. MVP tasks A1–A8, M1–M6, V; later-phase tasks P1–P10, PV. Provider Anthropic Claude (`claude-opus-5-5`) behind a replaceable `ReceiptExtractor` interface (R14); HEIC accepted and converted on the server. Open decisions D1–D5 in plan §9; Composer and Expo dependencies need approval (plan §10).
 - 2026-12-13: Plan approved. R13 amended by the user (plan D6): remembered links ignore letter case, spacing and accent encoding ("COCA COLA" = "Coca Cola").
 - 2026-12-14: HEIC moved to the later phase (decided by the user during implementation). The dev container's libheif has no HEVC decoder, so iPhone HEIC files cannot be converted for the extraction service. MVP accepts JPG, PNG, WebP and PDF and rejects HEIC/HEIF with the AC-2 message; AC-1, AC-2, R8 and the upload screen note the split. In-app camera and gallery photos are already JPEG.
+- 2026-12-14: Review edits moved to the later phase (decided by the user), except deleting a line. MVP review: the owner can delete any line (unrecognised and void lines included) and confirm; editing the header, adding a line, editing a line, turning an unrecognised line into an item and linking a product by hand are later. AC-27, AC-28, AC-29 and AC-38 become later; AC-20, AC-25, AC-26, AC-33 and AC-48 are split. A Receipt blocked by AC-31/AC-32 in the MVP is unblocked by deleting the offending lines. Remembered links (AC-15) are only created by manual linking, so in the MVP no link is applied yet.

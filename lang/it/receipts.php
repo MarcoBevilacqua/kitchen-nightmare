@@ -4,6 +4,8 @@ return [
     'consent_required' => "Accetta l'informativa sul trattamento degli scontrini prima di caricarne uno.",
     'consent_accept' => "Per continuare devi accettare l'informativa.",
 
+    'not_editable' => 'Lo scontrino non è modificabile in questo stato.',
+
     'file' => [
         'required' => 'Seleziona un file.',
         'format' => 'Formato non supportato. Formati accettati: JPG, PNG, WebP, PDF.',

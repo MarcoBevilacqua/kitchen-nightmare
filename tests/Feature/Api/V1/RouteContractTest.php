@@ -41,6 +41,10 @@ class RouteContractTest extends TestCase
             'show receipt consent' => ['GET', 'api/v1/receipt-consent', 'v1.receipt-consent.show', $verified],
             'accept receipt consent' => ['PUT', 'api/v1/receipt-consent', 'v1.receipt-consent.update', $verified],
             'upload receipt' => ['POST', 'api/v1/receipts', 'v1.receipts.store', [...$verified, 'throttle:receipt-uploads']],
+            'list receipts' => ['GET', 'api/v1/receipts', 'v1.receipts.index', $verified],
+            'show receipt' => ['GET', 'api/v1/receipts/{receipt}', 'v1.receipts.show', $verified],
+            'show receipt file' => ['GET', 'api/v1/receipts/{receipt}/file', 'v1.receipts.file.show', $verified],
+            'delete receipt line' => ['DELETE', 'api/v1/receipts/{receipt}/lines/{line}', 'v1.receipts.lines.destroy', $verified],
             'verify email' => ['POST', 'api/v1/email/verify', 'v1.email.verify', $auth],
         ];
     }

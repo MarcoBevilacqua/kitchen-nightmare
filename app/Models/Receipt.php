@@ -119,6 +119,17 @@ class Receipt extends Model
             ->orderByDesc('receipts.id');
     }
 
+    /**
+     * The detail shape of the API: the listing columns plus the lines and their linked products.
+     *
+     * @param  Builder<Receipt>  $query
+     * @return Builder<Receipt>
+     */
+    public function scopeForDetail(Builder $query): Builder
+    {
+        return $query->forListing()->with('lines.catalogProduct');
+    }
+
     public function isEditable(): bool
     {
         return $this->status === ReceiptStatus::ToReview;

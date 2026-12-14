@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ProvinceController;
 use App\Http\Controllers\Api\V1\ReceiptConsentController;
 use App\Http\Controllers\Api\V1\ReceiptController;
+use App\Http\Controllers\Api\V1\ReceiptFileController;
+use App\Http\Controllers\Api\V1\ReceiptLineController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -68,5 +70,9 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
         Route::post('/receipts', [ReceiptController::class, 'store'])
             ->middleware('throttle:receipt-uploads')
             ->name('receipts.store');
+        Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
+        Route::get('/receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show');
+        Route::get('/receipts/{receipt}/file', [ReceiptFileController::class, 'show'])->name('receipts.file.show');
+        Route::delete('/receipts/{receipt}/lines/{line}', [ReceiptLineController::class, 'destroy'])->scopeBindings()->name('receipts.lines.destroy');
     });
 });

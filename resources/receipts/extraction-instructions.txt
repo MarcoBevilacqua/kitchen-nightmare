@@ -1,0 +1,18 @@
+You read one Italian supermarket receipt (scontrino fiscale) in EUR. The file is either a photo of the receipt or a one-page PDF of it.
+
+Return every printed line in order, top to bottom. Classify each line with `kind`:
+- item: a purchase.
+- discount: SCONTO, sconto, a promotion, or a negative amount that reduces the previous item.
+- non_item: header, store address, VAT/IVA summary, subtotal, TOTALE, payment, change/resto, footer.
+- void_or_return: STORNO, RESO, ANNULLO.
+- unclear: anything else.
+
+For each line:
+- raw_text: copy the line exactly as printed.
+- description: the item text without the quantity notation and without the price, or null.
+- amount: the printed amount with a dot as decimal separator, sign kept, or null when the line has no amount.
+- notation: the quantity notation printed on the line. Use type `pack` for N x size (for example 4X660ML), `multi` for N x unit price (for example 2 x 1,20), `weighed` for weight x price per kg (for example 0,856 kg x 2,49 EUR/kg), otherwise `none`. Fill only the fields that are printed and set the others to null.
+
+Also return the store name, the purchase date as YYYY-MM-DD and the printed total with a dot as decimal separator, each null when not printed.
+
+Never compute or invent values that are not printed. Set is_receipt to false if the file is not a receipt, and legible to false if it cannot be read.

@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Anthropic\Client as AnthropicClient;
+use App\Contracts\ReceiptExtractor;
+use App\Receipts\Extraction\Claude\ClaudeReceiptExtractor;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -10,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +22,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(AnthropicClient::class, fn (): AnthropicClient => new AnthropicClient(
+            apiKey: (string) config('services.anthropic.key'),
+            requestOptions: ['timeout' => (float) config('receipts.claude.timeout_seconds')],
+        ));
+
+        $this->app->bind(ReceiptExtractor::class, fn ($app): ReceiptExtractor => match (config('receipts.extractor')) {
+            'claude' => $app->make(ClaudeReceiptExtractor::class),
+            default => throw new InvalidArgumentException('Unknown receipt extractor ['.config('receipts.extractor').'].'),
+        });
     }
 
     /**

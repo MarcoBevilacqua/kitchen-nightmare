@@ -76,7 +76,7 @@ export function setUnauthenticatedHandler(handler: (() => void) | null): void {
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  body?: unknown;
+  body?: unknown; // a FormData is sent as is (multipart); anything else is JSON-encoded
   token?: string | null;
 };
 
@@ -94,6 +94,8 @@ export function apiBaseUrl(): string {
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body } = options;
+  // `instanceof` narrows `unknown`: FormData must reach fetch untouched so it can set the multipart boundary.
+  const isFormData = body instanceof FormData;
   // An explicit token wins; otherwise use the one stored on this device (may be null).
   const token = options.token ?? (await tokenStore.get());
 
@@ -103,10 +105,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     // fetch only rejects when no response arrived at all.

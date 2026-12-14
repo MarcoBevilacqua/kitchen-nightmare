@@ -14,6 +14,9 @@ export default function HomeScreen() {
       <Link href="/reference-prices" style={[styles.link, { color: colors.link }]}>
         <Text>{strings.catalog.homeLink}</Text>
       </Link>
+      <Link href="/receipts" style={[styles.link, { color: colors.link }]}>
+        <Text>{strings.receipts.homeLink}</Text>
+      </Link>
       <Link href="/profile" style={[styles.link, { color: colors.link }]}>
         <Text>{strings.profile.title}</Text>
       </Link>

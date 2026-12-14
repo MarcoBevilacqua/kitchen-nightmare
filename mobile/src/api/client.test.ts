@@ -242,3 +242,18 @@ describe('ApiError details', () => {
     expect(error.retryAfter).toBeNull();
   });
 });
+
+describe('apiRequest FormData', () => {
+  it('FormData body is sent without JSON encoding or Content-Type', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { data: {} }));
+    const form = new FormData();
+    form.append('file', 'x');
+
+    await apiRequest('/receipts', { method: 'POST', body: form, token: 'secret' });
+
+    const init = fetchMock.mock.calls[0][1] as { headers: Record<string, string>; body: unknown };
+    expect(init.body).toBe(form); // the same object, not a JSON string
+    expect(init.headers).not.toHaveProperty('Content-Type'); // fetch adds the multipart boundary itself
+    expect(init.headers.Authorization).toBe('Bearer secret');
+  });
+});

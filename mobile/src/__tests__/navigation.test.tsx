@@ -72,6 +72,13 @@ describe('Guest', () => {
     expect(getMe).not.toHaveBeenCalled();
   });
 
+  it('AC-6 (spec 002) a Guest opening /receipts lands on Login', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/receipts' });
+
+    await waitFor(() => expect(screen).toHavePathname('/login'));
+    expect(getMe).not.toHaveBeenCalled();
+  });
+
   it('AC-15 a Guest cannot reach the verify-email screen', async () => {
     await renderRouter(APP_DIR, { initialUrl: '/verify-email' });
 

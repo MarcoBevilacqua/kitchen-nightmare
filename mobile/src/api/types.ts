@@ -128,3 +128,100 @@ export type VerifyEmailPayload = { code: string };
 export type MessageResponse = { message: string };
 
 export type VerificationCodeSentResponse = { message: string; resend_available_in: number };
+
+// ---- Receipts (spec 002, plan §4: ReceiptResource, ReceiptLineResource, ReceiptConsentResource) ----
+
+export type ReceiptStatus = 'processing' | 'to_review' | 'confirmed' | 'failed';
+export type ReceiptFailureReason = 'unreadable' | 'extraction_failed';
+export type QuantitySource = 'explicit' | 'estimated' | 'user_entered' | 'unknown';
+export type ReceiptLineKind = 'item' | 'unrecognised';
+export type PackSizeUnit = 'g' | 'hg' | 'kg' | 'ml' | 'cl' | 'l';
+
+export type ReceiptPack = {
+  count: number;
+  size: string; // 3 decimals, "660.000"
+  size_unit: PackSizeUnit;
+};
+
+export type ReceiptLine = {
+  id: string; // public id (ULID)
+  position: number;
+  kind: ReceiptLineKind;
+  is_void_or_return: boolean; // true: only "discard" is offered
+  raw_text: string;
+  description: string; // "" allowed while in review
+  quantity: string | null; // 3 decimals, null when unknown
+  unit: CatalogUnit | null;
+  quantity_source: QuantitySource;
+  pack: ReceiptPack | null;
+  unit_price: string | null; // 4 decimals
+  line_price: string | null; // gross, 2 decimals
+  discount: string; // 2 decimals
+  net_price: string | null; // max(line_price - discount, 0)
+  catalog_product: { id: string; name: string; unit: CatalogUnit } | null;
+};
+
+export type ReceiptFile = {
+  available: boolean;
+  mime_type: string;
+  size: number; // bytes
+};
+
+export type Receipt = {
+  id: string; // public id (ULID)
+  status: ReceiptStatus;
+  failure_reason: ReceiptFailureReason | null; // only when failed
+  store_name: string | null;
+  purchase_date: string | null; // YYYY-MM-DD
+  printed_total: string | null;
+  computed_total: string; // "0.00" when no item lines
+  items_count: number;
+  uploaded_at: string; // ISO 8601
+  confirmed_at: string | null;
+  file: ReceiptFile;
+  lines?: ReceiptLine[]; // absent on the list endpoint
+};
+
+/** A row of GET /receipts: no `lines`. */
+export type ReceiptSummary = Omit<Receipt, 'lines'>;
+
+/** ReceiptConsentResource. */
+export type ReceiptConsent = {
+  provider: string;
+  accepted: boolean; // true only for the current provider
+  accepted_at: string | null;
+};
+
+/** What a picker returns; the upload turns it into multipart `file`. */
+export type PickedFile = {
+  uri: string;
+  name: string;
+  mimeType: string;
+  size: number; // bytes
+};
+
+export type ConsentPayload = { accepted: true };
+
+/** PATCH /receipts/{id}: send only the fields that change. */
+export type UpdateReceiptPayload = {
+  store_name?: string | null;
+  purchase_date?: string | null; // YYYY-MM-DD
+  printed_total?: string | null;
+};
+
+/** POST and PATCH of a line: all optional, decimals as strings ("1,50" is accepted too). */
+export type ReceiptLinePayload = {
+  kind?: 'item'; // converts an unrecognised line
+  description?: string | null;
+  quantity?: string | null;
+  unit?: CatalogUnit | null; // required together with `quantity`
+  line_price?: string | null;
+  discount?: string;
+  catalog_product?: string | null; // CatalogProduct id, null to unlink
+};
+
+/** 409 when the Receipt is not in `to_review`. */
+export type ReceiptNotEditableBody = { message: string; code: 'receipt_not_editable' };
+
+/** 403 on upload before the consent is accepted. */
+export type ReceiptConsentRequiredBody = { message: string; code: 'receipt_consent_required' };

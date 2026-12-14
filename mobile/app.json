@@ -33,7 +33,15 @@
           "imageWidth": 76
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Kitchen Nightmare usa la fotocamera per fotografare i tuoi scontrini.",
+          "photosPermission": "Kitchen Nightmare accede alle tue foto per scegliere lo scontrino da caricare."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

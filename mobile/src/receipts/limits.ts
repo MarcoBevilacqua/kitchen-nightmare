@@ -8,10 +8,7 @@ export const ACCEPTED_MIME_TYPES: readonly string[] = [
   'image/jpeg',
   'image/png',
   'image/webp',
-  'image/heic',
-  'image/heif',
-  'image/heic-sequence', // the server normalises both sequence types (plan S6)
-  'image/heif-sequence',
+  // HEIC/HEIF are refused in the MVP (spec 002 changelog 2026-12-14); task P11 adds them back.
   'application/pdf',
 ];
 

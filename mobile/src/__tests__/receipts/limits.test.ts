@@ -9,14 +9,15 @@ describe('checkPickedFile', () => {
     expect(checkPickedFile({ ...ok, mimeType: 'application/pdf' })).toBeNull();
   });
 
-  it('accepts the HEIC/HEIF sequence types, which the server normalises', () => {
-    expect(checkPickedFile({ ...ok, mimeType: 'image/heic-sequence' })).toBeNull();
-    expect(checkPickedFile({ ...ok, mimeType: 'image/heif-sequence' })).toBeNull();
+  it('AC-2 refuses HEIC and HEIF in the MVP (spec 002, 2026-12-14)', () => {
+    for (const mimeType of ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']) {
+      expect(checkPickedFile({ ...ok, mimeType })).toBe('Formato non supportato. Formati accettati: JPG, PNG, WebP, PDF.');
+    }
   });
 
   it('AC-2 refuses an unsupported format with the server text', () => {
     expect(checkPickedFile({ ...ok, mimeType: 'image/gif' })).toBe(
-      'Formato non supportato. Formati accettati: JPG, PNG, WebP, HEIC, PDF.',
+      'Formato non supportato. Formati accettati: JPG, PNG, WebP, PDF.',
     );
   });
 

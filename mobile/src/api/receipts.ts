@@ -1,5 +1,8 @@
 /** Receipt endpoints (plan §4 of spec 002). Each function unwraps the `{ data }` envelope. */
-import { apiRequest } from './client';
+import { File, Paths } from 'expo-file-system';
+
+import { tokenStore } from '../auth/tokenStore';
+import { apiBaseUrl, apiRequest, ApiError, notifyUnauthenticated } from './client';
 import type {
   ConsentPayload,
   DataWrapper,
@@ -67,4 +70,41 @@ export async function acceptReceiptConsent(): Promise<ReceiptConsent> {
   const payload: ConsentPayload = { accepted: true };
   const res = await apiRequest<DataWrapper<ReceiptConsent>>('/receipt-consent', { method: 'PUT', body: payload });
   return res.data;
+}
+
+const FILE_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'application/pdf': 'pdf',
+};
+
+/**
+ * Downloads the original file of a Receipt (GET /receipts/{id}/file) into the cache directory and returns its
+ * local `file://` uri. The endpoint needs the bearer token, so `Image source={{ uri: apiUrl }}` would not work:
+ * the file is fetched here with the header, then shown from disk.
+ * Uses the current expo-file-system API (`File`, `Paths`); the `legacy` one is deprecated in SDK 58.
+ */
+export async function downloadReceiptFile(receipt: Receipt): Promise<string> {
+  const token = await tokenStore.get();
+  const extension = FILE_EXTENSIONS[receipt.file.mime_type] ?? 'bin';
+  const destination = new File(Paths.cache, `receipt-${receipt.id}.${extension}`);
+
+  try {
+    const file = await File.downloadFileAsync(`${apiBaseUrl()}/receipts/${receipt.id}/file`, destination, {
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      idempotent: true, // overwrite an earlier download of the same receipt
+    });
+    return file.uri;
+  } catch (error) {
+    // On a non-2xx answer expo-file-system rejects with a message that contains the HTTP status code.
+    const message = error instanceof Error ? error.message : '';
+    const status = Number(/\b([1-5]\d\d)\b/.exec(message)?.[1] ?? 0); // 0 = no response (network)
+    if (status === 401 && token) {
+      notifyUnauthenticated();
+    }
+    throw new ApiError(status, message || 'Download failed');
+  }
 }

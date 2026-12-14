@@ -14,7 +14,7 @@ import { lineErrors } from '../../../../receipts/confirmErrors';
 import { useConfirmReceipt, useDeleteReceiptLine, useReceipt, useUpdateReceiptLine } from '../../../../receipts/hooks';
 import { useThemeColors } from '../../../../theme/colors';
 
-// `as Href`: the file screen (M6) does not exist yet, so typed routes do not know it.
+// `as Href`: the route has a dynamic segment built from a string, which typed routes cannot check.
 const fileHref = (receiptId: string) => `/receipts/${receiptId}/file` as Href;
 
 function Centered({ children }: { children: React.ReactNode }) {

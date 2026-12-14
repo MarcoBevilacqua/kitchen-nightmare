@@ -74,6 +74,11 @@ export function setUnauthenticatedHandler(handler: (() => void) | null): void {
   unauthenticatedHandler = handler;
 }
 
+/** Lets other network code that bypasses `apiRequest` (file download) end the session the same way on a 401. */
+export function notifyUnauthenticated(): void {
+  unauthenticatedHandler?.();
+}
+
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown; // a FormData is sent as is (multipart); anything else is JSON-encoded
@@ -124,7 +129,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (!response.ok) {
     // Only a 401 on a request that carried a token means "session ended"; a failed login has no token.
     if (response.status === 401 && token) {
-      unauthenticatedHandler?.();
+      notifyUnauthenticated();
     }
     const message = field(payload, 'message');
     const errors = field(payload, 'errors');

@@ -1,0 +1,23 @@
+{
+  "is_receipt": true,
+  "legible": true,
+  "store_name": "ESSELUNGA SPA",
+  "purchase_date": "2026-12-05",
+  "printed_total": "17.38",
+  "lines": [
+    {"kind": "non_item", "raw_text": "VIA ROMA 1 MILANO", "description": null, "amount": null,
+     "notation": {"type": "none", "count": null, "size": null, "size_unit": null, "unit_price": null, "weight": null, "weight_unit": null}},
+    {"kind": "item", "raw_text": "ACQUA NAT 4X660ML 2,64", "description": "ACQUA NAT", "amount": "2.64",
+     "notation": {"type": "pack", "count": 4, "size": "660", "size_unit": "ml", "unit_price": null, "weight": null, "weight_unit": null}},
+    {"kind": "discount", "raw_text": "SCONTO -0,40", "description": null, "amount": "-0.40",
+     "notation": {"type": "none", "count": null, "size": null, "size_unit": null, "unit_price": null, "weight": null, "weight_unit": null}},
+    {"kind": "item", "raw_text": "PROSCIUTTO 0,350 kg x 12,90 EUR/kg 4,52", "description": "PROSCIUTTO", "amount": "4.52",
+     "notation": {"type": "weighed", "count": null, "size": null, "size_unit": null, "unit_price": "12.90", "weight": "0.350", "weight_unit": "kg"}},
+    {"kind": "item", "raw_text": "LATTE 2 x 1,20 2,40", "description": "LATTE", "amount": "2.40",
+     "notation": {"type": "multi", "count": 2, "size": null, "size_unit": null, "unit_price": "1.20", "weight": null, "weight_unit": null}},
+    {"kind": "void_or_return", "raw_text": "STORNO -1,99", "description": "BISCOTTI", "amount": "-1.99",
+     "notation": {"type": "none", "count": null, "size": null, "size_unit": null, "unit_price": null, "weight": null, "weight_unit": null}},
+    {"kind": "unclear", "raw_text": "### 77", "description": null, "amount": null,
+     "notation": {"type": "none", "count": null, "size": null, "size_unit": null, "unit_price": null, "weight": null, "weight_unit": null}}
+  ]
+}

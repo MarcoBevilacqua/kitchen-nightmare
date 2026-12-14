@@ -194,6 +194,17 @@ return [
         'code' => 'codice',
         'province' => 'provincia',
         'price' => 'prezzo',
+        'file' => 'file',
+        'store_name' => 'negozio',
+        'purchase_date' => 'data di acquisto',
+        'printed_total' => 'totale',
+        'description' => 'descrizione',
+        'quantity' => 'quantità',
+        'unit' => 'unità',
+        'line_price' => 'prezzo',
+        'discount' => 'sconto',
+        'catalog_product' => 'prodotto',
+        'accepted' => 'informativa',
     ],
 
 ];

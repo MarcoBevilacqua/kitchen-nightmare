@@ -49,8 +49,8 @@ Phase decisions (user, 2026-12-12):
 - **Spec 003 starts after this spec's MVP.** Its AC-4, AC-5 and AC-7 wait for this spec's later phase, because they need reopening (AC-34) and deleting (AC-45) a Receipt.
 
 ### Upload and input validation
-- **AC-1** When a User uploads a file in an accepted format (JPG, PNG, WebP, HEIC or PDF) that is within the size and page limits, the system shall accept it, create a Receipt in status `processing` owned by that User, and show a processing indicator. [MVP]
-- **AC-2** If the uploaded file is not JPG, PNG, WebP, HEIC or PDF, then the system shall reject it with a message listing the accepted formats, and shall not create a Receipt. [MVP]
+- **AC-1** When a User uploads a file in an accepted format (JPG, PNG, WebP, HEIC or PDF) that is within the size and page limits, the system shall accept it, create a Receipt in status `processing` owned by that User, and show a processing indicator. [MVP: JPG, PNG, WebP, PDF; HEIC later]
+- **AC-2** If the uploaded file is not JPG, PNG, WebP, HEIC or PDF, then the system shall reject it with a message listing the accepted formats, and shall not create a Receipt. [MVP: HEIC is also rejected until the later phase]
 - **AC-3** If the uploaded file is larger than 5 MB, then the system shall reject it with a message stating the 5 MB limit, and shall not create a Receipt. [MVP]
 - **AC-4** If an uploaded PDF has more than 1 page, then the system shall reject it with a message stating that only single-page PDFs are accepted, and shall not create a Receipt. [MVP]
 - **AC-5** If the user submits the upload without selecting a file, then the system shall show a "file required" validation message. [MVP]
@@ -128,7 +128,7 @@ Phase decisions (user, 2026-12-12):
 - R5. A discount reduces the net price of the preceding Purchased item line. A line's net price is never below zero.
 - R6. The computed total counts only Purchased item lines (net). It is compared with the printed total to within €0,01. A mismatch is a warning and never blocks confirmation.
 - R7. Only Italian receipts in EUR are supported. All amounts are in EUR with 2 decimals. VAT rates and VAT summaries are ignored.
-- R8. One uploaded file holds exactly one Receipt. Accepted formats are JPG, PNG, WebP, HEIC and PDF, up to 5 MB, and a PDF may have only 1 page.
+- R8. One uploaded file holds exactly one Receipt. Accepted formats are JPG, PNG, WebP, HEIC and PDF, up to 5 MB, and a PDF may have only 1 page. In the MVP HEIC is not accepted (see AC-1).
 - R9. The original file is deleted automatically 120 days after upload, or earlier if the Receipt is deleted. The Receipt and its lines are kept. After the file is deleted, retry is no longer possible (AC-24).
 - R10. Reopening a Receipt never recomputes its estimates by itself (AC-37).
 - R11. Possible duplicate = another of the User's Receipts (not `failed`) with the same store name, purchase date and printed total, all three present. It is only a warning.
@@ -137,7 +137,7 @@ Phase decisions (user, 2026-12-12):
 - R14. **Extraction service** (decided 2026-12-12). Receipts are read by a hosted AI model that reads the receipt image directly and returns its lines; the specific provider and model are chosen in the plan. The provider must not use the files for training, must keep no copy or keep one only briefly, and must process the data in the EU where it offers that option. Only the backend sends files to the service, never the app, and only the file is sent, with no User identifiers. The service must be replaceable by another one without changing this spec. The notice of AC-50 names the provider in use.
 
 ## 6. UX notes
-- **Upload screen (mobile app):** lets the User take a photo with the phone camera or pick an image or PDF from the phone, with accepted formats and limits shown next to it (JPG, PNG, WebP, HEIC, PDF; max 5 MB; PDF 1 page). The one-time notice about the external service (AC-50) appears before the first upload. After upload, a processing state with a progress indicator.
+- **Upload screen (mobile app):** lets the User take a photo with the phone camera or pick an image or PDF from the phone, with accepted formats and limits shown next to it (JPG, PNG, WebP, PDF; max 5 MB; PDF 1 page; HEIC added in the later phase). The one-time notice about the external service (AC-50) appears before the first upload. After upload, a processing state with a progress indicator.
 - **Review screen:** receipt header (store name, date or "date not available", printed total, computed total, mismatch warning, possible-duplicate warning) and below it an editable list of lines. Each line shows the description, quantity and unit, a Quantity source badge ("estimated" in a distinct colour; "quantity unknown" for unknown), and the price. Unrecognised lines, including STORNO and RESO, are grouped and highlighted. Each line has an action to link it to a Catalog product. Primary actions: "Confirm" and "Delete receipt".
 - **Confirmed receipt screen:** read-only lines, a "Reopen" action, and the original file or the "no longer available" message.
 - **Receipt list:** newest first, using the upload date when there is no purchase date (AC-42), with a status badge. Empty state per AC-43.
@@ -181,8 +181,8 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 
 | New AC | Original AC | Note | Phase |
 |---|---|---|---|
-| AC-1 | AC-1 | | MVP |
-| AC-2 | AC-2 | | MVP |
+| AC-1 | AC-1 | | MVP (without HEIC); HEIC later |
+| AC-2 | AC-2 | | MVP (HEIC rejected); later accepts HEIC |
 | AC-3 | AC-3 | | MVP |
 | AC-4 | AC-4 | | MVP |
 | AC-5 | AC-5 | | MVP |
@@ -256,3 +256,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 - 2026-12-13: MVP/later split and answers approved by the user.
 - 2026-12-13: Planned: plan.md (status draft) and tasks.md written. MVP tasks A1–A8, M1–M6, V; later-phase tasks P1–P10, PV. Provider Anthropic Claude (`claude-opus-5-5`) behind a replaceable `ReceiptExtractor` interface (R14); HEIC accepted and converted on the server. Open decisions D1–D5 in plan §9; Composer and Expo dependencies need approval (plan §10).
 - 2026-12-13: Plan approved. R13 amended by the user (plan D6): remembered links ignore letter case, spacing and accent encoding ("COCA COLA" = "Coca Cola").
+- 2026-12-14: HEIC moved to the later phase (decided by the user during implementation). The dev container's libheif has no HEVC decoder, so iPhone HEIC files cannot be converted for the extraction service. MVP accepts JPG, PNG, WebP and PDF and rejects HEIC/HEIF with the AC-2 message; AC-1, AC-2, R8 and the upload screen note the split. In-app camera and gallery photos are already JPEG.

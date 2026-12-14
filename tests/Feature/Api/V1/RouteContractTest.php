@@ -38,6 +38,9 @@ class RouteContractTest extends TestCase
             'show catalog product' => ['GET', 'api/v1/catalog-products/{catalogProduct}', 'v1.catalog-products.show', $verified],
             'set override' => ['PUT', 'api/v1/catalog-products/{catalogProduct}/override', 'v1.catalog-products.override.update', $verified],
             'remove override' => ['DELETE', 'api/v1/catalog-products/{catalogProduct}/override', 'v1.catalog-products.override.destroy', $verified],
+            'show receipt consent' => ['GET', 'api/v1/receipt-consent', 'v1.receipt-consent.show', $verified],
+            'accept receipt consent' => ['PUT', 'api/v1/receipt-consent', 'v1.receipt-consent.update', $verified],
+            'upload receipt' => ['POST', 'api/v1/receipts', 'v1.receipts.store', [...$verified, 'throttle:receipt-uploads']],
             'verify email' => ['POST', 'api/v1/email/verify', 'v1.email.verify', $auth],
         ];
     }

@@ -86,17 +86,17 @@ class ReceiptFactory extends Factory
 
     public function pdf(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn () => [
             'file_mime_type' => 'application/pdf',
-            'file_path' => preg_replace('/\.\w+$/', '.pdf', (string) $attributes['file_path']),
+            'file_path' => fn (array $resolved): string => 'users/'.$resolved['user_id'].'/receipts/'.Str::lower((string) Str::ulid()).'.pdf',
         ]);
     }
 
     public function heic(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn () => [
             'file_mime_type' => 'image/heic',
-            'file_path' => preg_replace('/\.\w+$/', '.heic', (string) $attributes['file_path']),
+            'file_path' => fn (array $resolved): string => 'users/'.$resolved['user_id'].'/receipts/'.Str::lower((string) Str::ulid()).'.heic',
         ]);
     }
 

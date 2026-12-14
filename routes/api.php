@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\PriceOverrideController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ProvinceController;
+use App\Http\Controllers\Api\V1\ReceiptConsentController;
+use App\Http\Controllers\Api\V1\ReceiptController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -59,5 +61,12 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
         Route::get('/catalog-products/{catalogProduct}', [CatalogProductController::class, 'show'])->name('catalog-products.show');
         Route::put('/catalog-products/{catalogProduct}/override', [PriceOverrideController::class, 'update'])->name('catalog-products.override.update');
         Route::delete('/catalog-products/{catalogProduct}/override', [PriceOverrideController::class, 'destroy'])->name('catalog-products.override.destroy');
+
+        // Spec 002: grocery receipts, extracted by an external service the User consents to first (AC-50).
+        Route::get('/receipt-consent', [ReceiptConsentController::class, 'show'])->name('receipt-consent.show');
+        Route::put('/receipt-consent', [ReceiptConsentController::class, 'update'])->name('receipt-consent.update');
+        Route::post('/receipts', [ReceiptController::class, 'store'])
+            ->middleware('throttle:receipt-uploads')
+            ->name('receipts.store');
     });
 });

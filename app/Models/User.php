@@ -26,6 +26,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $terms_version
  * @property Carbon $terms_accepted_at
  * @property int|null $province_id
+ * @property string|null $receipt_consent_provider
+ * @property Carbon|null $receipt_consent_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -47,6 +49,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'terms_accepted_at' => 'datetime',
+            'receipt_consent_at' => 'immutable_datetime',
         ];
     }
 
@@ -81,6 +84,31 @@ class User extends Authenticatable implements MustVerifyEmail
     public function priceOverrides(): HasMany
     {
         return $this->hasMany(PriceOverride::class);
+    }
+
+    /**
+     * @return HasMany<Receipt, $this>
+     */
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(Receipt::class);
+    }
+
+    /**
+     * @return HasMany<ReceiptDescriptionLink, $this>
+     */
+    public function receiptDescriptionLinks(): HasMany
+    {
+        return $this->hasMany(ReceiptDescriptionLink::class);
+    }
+
+    /**
+     * True when the User accepted the notice for the provider currently configured (AC-50).
+     */
+    public function hasReceiptConsent(): bool
+    {
+        return $this->receipt_consent_provider !== null
+            && $this->receipt_consent_provider === config('receipts.provider.key');
     }
 
     /**

@@ -4,14 +4,14 @@ title: Grocery receipt extraction
 status: in-progress             # draft | approved | planned | in-progress | done | rejected
 owner: TBD
 created: 2026-12-07
-updated: 2026-12-13
-related: ["000", "001", "003"]  # other spec ids
+updated: 2026-12-15
+related: ["000", "001", "003", "004"]  # other spec ids
 ---
 
 # Grocery receipt extraction
 
 **Depends on:** 000 (Mobile app authentication): Guest, Verified User ("User (authenticated, email verified)"), Unverified User, Session, the Login screen and Account deletion. 001 (Reference prices): Catalog products, Reference prices, the Roma price, Overrides, the Effective reference price (spec 001 R1) and units (spec 001 R4).
-**Used by:** 003 (Learned prices) learns from the Receipts confirmed here.
+**Used by:** 003 (Learned prices) learns from the Receipts confirmed here. 004 (Pantry) adds the linked lines of the Receipts confirmed here to the User's Pantry, and needs AC-27 in this spec's MVP.
 
 ## 1. Problem & goal
 Each week the user does the grocery shopping and gets a printed receipt ("scontrino fiscale"). Today, anyone who wants to know what was bought, in what quantity and at what price has to copy the receipt by hand. That is slow and error-prone, and it gets skipped. Receipts also often leave out the quantity: some lines use pack notation (e.g. `coca-cola 4x660ml`), while others only give a description and a price (e.g. `patate gialle 1,50`).
@@ -46,6 +46,7 @@ Phase decisions (user, 2026-12-12):
 - **The 120-day file retention (AC-46, AC-47, R9) is later,** but it must be delivered before any real User's receipt file is 120 days old.
 - **No recomputation in the MVP when the Effective reference price changes (AC-40 later).** In the MVP an estimate is computed when the line is extracted or linked and again when its price changes (AC-13, AC-27, AC-28). Spec 001's MVP already lets Users change Overrides and the Operator run imports, so an estimate on a Receipt in review can be out of date. The owner gets a fresh one by editing the price, or types the quantity. Confirmed Receipts are never changed by these changes in the MVP either, so AC-39 holds from the MVP even though it is tested with spec 001 phase 2.
 - **Remembered links (AC-15), access to the original file (AC-44, protected by AC-49), and the handling of discount and void or return lines (AC-16, AC-22) are MVP.** Without the last two, wrong prices would feed spec 003.
+- **Linking a line to a Catalog product by hand during review (AC-27) is MVP** (moved from later on 2026-12-15, user, on approving spec 004). It is the only way lines get linked, and the remembered links of AC-15 come from it. Spec 004's MVP (Pantry) cannot ship without it. Editing the line's other fields, its price (AC-28) and typing a quantity (AC-29) stay later.
 - **Spec 003 starts after this spec's MVP.** Its AC-4, AC-5 and AC-7 wait for this spec's later phase, because they need reopening (AC-34) and deleting (AC-45) a Receipt.
 
 ### Upload and input validation
@@ -79,7 +80,7 @@ Phase decisions (user, 2026-12-12):
 ### Review and confirmation
 - **AC-25** While a Receipt is in status `to review`, the system shall let its owner edit the description, quantity, unit and price of any line, delete any line, add a new line, and edit the store name, purchase date and total. [MVP: delete a line; editing and adding later]
 - **AC-26** While a Receipt is in status `to review`, the system shall let its owner turn an Unrecognised line into a Purchased item line or discard it. Void or return lines (`STORNO`, `RESO`) can only be discarded (AC-38). [MVP: discard; turning into an item later]
-- **AC-27** When the owner links a Purchased item line that has no explicit quantity to a Catalog product during review, the system shall compute the estimated quantity as described in AC-13 and remember the link for future receipts of that User (AC-15). [later]
+- **AC-27** When the owner links a Purchased item line that has no explicit quantity to a Catalog product during review, the system shall compute the estimated quantity as described in AC-13 and remember the link for future receipts of that User (AC-15). [MVP, since 2026-12-15]
 - **AC-28** When the owner changes the price of a line whose Quantity source is `estimated`, the system shall recompute the estimated quantity. [later]
 - **AC-29** When the owner types a quantity by hand on any line, the system shall set that line's Quantity source to `user-entered`. [later]
 - **AC-30** When the owner confirms a Receipt in status `to review` and all lines are valid, the system shall save the Receipt with status `confirmed` and show it in the receipt history. [MVP]
@@ -156,7 +157,8 @@ Phase decisions (user, 2026-12-12):
 ## 8. Out of scope
 - Managing Overrides, the Starter catalog import and the User's Province: see spec 001. Adding products to the catalog is not possible (spec 001, section 8).
 - Updating a User's prices automatically from confirmed Receipts (Learned prices): see spec 003.
-- Linking purchased items to a pantry, ingredients, recipes or a stock level. This app has none of these yet.
+- Adding purchased items to a pantry (stock levels): see spec 004 (Pantry), which adds the linked lines of confirmed Receipts.
+- Linking purchased items to ingredients or recipes. This app has none of these yet.
 - Recording VAT rates or VAT totals.
 - Spending analytics, charts or budgets across receipts.
 - Receipts in currencies other than EUR, or from outside Italy.
@@ -177,7 +179,9 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 
 **Dependencies on spec 001 phase 2:** AC-39 and AC-40 (and AC-37, which refers to AC-40) react to changes of the Effective reference price that spec 001 phase 2 delivers (Province change, spec 001 AC-31, AC-34, AC-48, and the notification of price changes after an Override change or an import). They are scheduled together with spec 001 phase 2.
 
-**Needed by spec 003:** 003 AC-1 to AC-3 and AC-6 need, from the MVP: confirmed Receipts (AC-30), lines linked to Catalog products (AC-13, AC-15; AC-27 manual links only from the later phase), `explicit` and `user-entered` quantities with their units (AC-10 to AC-12, AC-29, R2 to R4), net prices after discounts (AC-16, R5) and excluded void lines (AC-22). 003 AC-4, AC-5 and AC-7 need reopening (AC-34) and deleting (AC-45) a Receipt, which are later, so those three wait for the later phase of this spec.
+**Needed by spec 003:** 003 AC-1 to AC-3 and AC-6 need, from the MVP: confirmed Receipts (AC-30), lines linked to Catalog products (AC-13, AC-15, AC-27 manual links, MVP since 2026-12-15), `explicit` and `user-entered` quantities with their units (AC-10 to AC-12, AC-29, R2 to R4), net prices after discounts (AC-16, R5) and excluded void lines (AC-22). 003 AC-4, AC-5 and AC-7 need reopening (AC-34) and deleting (AC-45) a Receipt, which are later, so those three wait for the later phase of this spec.
+
+**Needed by spec 004 (Pantry):** 004's MVP needs, from this spec's MVP: confirmed Receipts (AC-30), lines linked to Catalog products by hand during review with the link remembered (AC-27, AC-15; AC-27 moved into the MVP on 2026-12-15 for this reason) and quantities with their Quantity source (AC-10 to AC-14, R2, R3). 004 AC-29 to AC-31 wait for reopening (AC-34) and deleting (AC-45) a Receipt.
 
 | New AC | Original AC | Note | Phase |
 |---|---|---|---|
@@ -207,7 +211,7 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 | AC-24 | AC-62 | | later |
 | AC-25 | AC-22 | | MVP (delete a line); later (edit lines and header, add a line) |
 | AC-26 | AC-23 | | MVP (discard); later (turn into an item) |
-| AC-27 | AC-24 | | later |
+| AC-27 | AC-24 | moved from later on 2026-12-15 (prerequisite of spec 004 MVP) | MVP |
 | AC-28 | AC-25 | | later |
 | AC-29 | AC-26 | | later |
 | AC-30 | AC-27 | | MVP |
@@ -228,7 +232,7 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 | AC-45 | AC-43 | | later |
 | AC-46 | AC-59 | | later |
 | AC-47 | AC-60 | | later |
-| AC-48 | AC-44 | | MVP (view, delete a line, confirm, original file); later (edit, reopen, retry, delete, as those actions arrive) |
+| AC-48 | AC-44 | | MVP (view, delete a line, link a line (AC-27, since 2026-12-15), confirm, original file); later (edit, reopen, retry, delete, as those actions arrive) |
 | AC-49 | AC-46 | | MVP (only the owner can download); later (not served after deletion, with AC-46) |
 | AC-50 | AC-47 | | MVP |
 
@@ -260,3 +264,4 @@ Original ids refer to the combined spec `001-grocery-receipt-extraction` before 
 - 2026-12-14: Review edits moved to the later phase (decided by the user), except deleting a line. MVP review: the owner can delete any line (unrecognised and void lines included) and confirm; editing the header, adding a line, editing a line, turning an unrecognised line into an item and linking a product by hand are later. AC-27, AC-28, AC-29 and AC-38 become later; AC-20, AC-25, AC-26, AC-33 and AC-48 are split. A Receipt blocked by AC-31/AC-32 in the MVP is unblocked by deleting the offending lines. Remembered links (AC-15) are only created by manual linking, so in the MVP no link is applied yet.
 - 2026-12-15: Plan simplified (decided by the user, no AC changed): confirming a Receipt raises no event in spec 002; spec 003, which reacts to confirmations, adds it in its own plan.
 - 2026-12-15: MVP verified (`/spec-verify 002 mvp`, review.md Review 1): every MVP AC and rule covered, all gates green; status stays in-progress until the later phase. Should-fix items S1–S3 recorded in review.md (S1 before or with P12, S2 live smoke before real Users).
+- 2026-12-15: AC-27 (link a line to a Catalog product by hand during review, remembered per AC-15) moved from later into the MVP, decided by the user on approving spec 004, as a prerequisite of spec 004's MVP (Pantry): without it no line is ever linked in the MVP. No AC reworded or renumbered. Phase tag of AC-27, section 4 phase decisions, section 10 (AC-27 and AC-48 rows, "Needed by spec 003", new "Needed by spec 004") and section 8 (adding purchased items to a pantry now points to spec 004) updated; spec 004 added to the related specs. The MVP verification of 2026-12-15 does not cover AC-27, so the 002 MVP must be planned, implemented and verified again for AC-27 (plan.md, tasks.md and review.md not updated yet). Front-matter `updated` date corrected (review nit N4). Status stays in-progress.

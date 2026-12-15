@@ -47,7 +47,7 @@ Backend tests live under `tests/Feature/Api/V1/Receipt/`, `tests/Feature/Jobs/`,
 - [x] M7 [mobile] MVP review without edits (2026-12-14). Hide header "Modifica", "Aggiungi riga" (also in the AC-20 empty state), "Converti" and the navigation to the line edit screen; add "Elimina" with confirmation on every line row of a `to_review` Receipt (unrecognised, void and item), using the existing delete mutation; 409 → message and refresh. Keep the edit screens' code and tests (re-enabled by P13). (AC-25 delete, AC-26 discard, AC-31, AC-32 fixed by deleting)
   - test: `src/__tests__/screens/receipt-detail.test.tsx › AC-25 every line offers Elimina and no edit action`, `› AC-25 Elimina asks for confirmation and removes the line`, `› AC-20 empty receipt shows no Aggiungi riga`, `› 409 on delete shows the message and refreshes`
 
-- [ ] V Run `/spec-verify 002 mvp`, limited to the MVP ACs (spec §10 Phase column; AC-20, AC-21, AC-44, AC-48, AC-49 and R6 only for their MVP parts). Spec status stays `planned` until the later phase.
+- [x] V Run `/spec-verify 002 mvp`, limited to the MVP ACs (spec §10 Phase column; AC-20, AC-21, AC-44, AC-48, AC-49 and R6 only for their MVP parts). Spec status stays `planned` until the later phase.
 
 ## Later phase
 

@@ -1,0 +1,351 @@
+<?php
+
+namespace Tests\Unit\Receipt;
+
+use App\Enums\CatalogUnit;
+use App\Receipts\Matching\MatchCandidate;
+use App\Receipts\Matching\MatchOutcome;
+use App\Receipts\Matching\MatchReason;
+use App\Receipts\Matching\ProductMatcher;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Spec 002 plan section 12.3 (R15, AC-51, AC-53, AC-70, AC-71). Pure class, no framework.
+ *
+ * Shapes assumed (plan 12.3):
+ * - `new ProductMatcher(float $threshold, float $minLead)`, throws `InvalidArgumentException` outside
+ *   `0 < threshold <= 1` and `0 <= minLead < 1`.
+ * - `match(string $description, ?CatalogUnit $lineUnit, list<MatchCandidate> $candidates): MatchOutcome`
+ * - `new MatchCandidate(int $id, string $name, CatalogUnit $unit)` (readonly, public properties).
+ * - `MatchOutcome` (readonly): `?int $catalogProductId`, `MatchReason $reason`, `float $bestScore`, `float $secondScore`.
+ * - `MatchReason`: `Linked`, `NoTokens`, `BelowThreshold`, `NoLead`, `UnitMismatch`.
+ * The candidates are only the products visible to the User (D8): the matcher has no visibility flag.
+ */
+class ProductMatcherTest extends TestCase
+{
+    private function matcher(float $threshold = 0.6, float $minLead = 0.1): ProductMatcher
+    {
+        return new ProductMatcher($threshold, $minLead);
+    }
+
+    private function candidate(int $id, string $name, CatalogUnit $unit = CatalogUnit::Kg): MatchCandidate
+    {
+        return new MatchCandidate($id, $name, $unit);
+    }
+
+    /**
+     * @return list<MatchCandidate>
+     */
+    private function fruitCandidates(): array
+    {
+        return [
+            $this->candidate(1, 'Banane'),
+            $this->candidate(2, 'Ananas'),
+            $this->candidate(6, 'Mele Delicious Rosse'),
+            $this->candidate(7, 'Mele Golden Delicious'),
+            $this->candidate(9, 'Pesche Pasta Gialla'),
+            $this->candidate(10, 'Pesche Percoche'),
+            $this->candidate(3, 'Limoni Gialli'),
+            $this->candidate(4, 'Limoni Verdelli'),
+            $this->candidate(16, 'Insalata Lattuga Romana'),
+        ];
+    }
+
+    public function test_ac51_unique_best_match_above_threshold_is_linked(): void
+    {
+        $outcome = $this->matcher()->match('BANANE', null, $this->fruitCandidates());
+
+        $this->assertSame(1, $outcome->catalogProductId);
+        $this->assertSame(MatchReason::Linked, $outcome->reason);
+        $this->assertEqualsWithDelta(1.0, $outcome->bestScore, 0.0001);
+        $this->assertLessThan($outcome->bestScore, $outcome->secondScore);
+    }
+
+    public function test_ac51_abbreviated_description_is_linked_to_the_full_name(): void
+    {
+        $outcome = $this->matcher()->match('INSAL ROMANA', null, $this->fruitCandidates());
+
+        $this->assertSame(16, $outcome->catalogProductId);
+        $this->assertSame(MatchReason::Linked, $outcome->reason);
+    }
+
+    public function test_ac51_extra_words_in_the_product_prefer_the_closer_name(): void
+    {
+        $outcome = $this->matcher()->match('MELE GOLD', null, $this->fruitCandidates());
+
+        $this->assertSame(7, $outcome->catalogProductId);
+    }
+
+    public function test_ac51_brand_word_lowers_the_score_but_can_still_link(): void
+    {
+        $outcome = $this->matcher()->match('BANANE CHIQUITA', null, $this->fruitCandidates());
+
+        $this->assertSame(1, $outcome->catalogProductId);
+        $this->assertEqualsWithDelta(0.625, $outcome->bestScore, 0.0001);
+    }
+
+    public function test_ac51_empty_candidate_list_links_nothing(): void
+    {
+        $outcome = $this->matcher()->match('BANANE', null, []);
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::BelowThreshold, $outcome->reason);
+        $this->assertSame(0.0, $outcome->bestScore);
+    }
+
+    public function test_ac53_incompatible_unit_leaves_the_line_unlinked(): void
+    {
+        $outcome = $this->matcher()->match('BANANE', CatalogUnit::Piece, $this->fruitCandidates());
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::UnitMismatch, $outcome->reason);
+    }
+
+    public function test_ac53_compatible_unit_is_linked(): void
+    {
+        $outcome = $this->matcher()->match('BANANE', CatalogUnit::Kg, $this->fruitCandidates());
+
+        $this->assertSame(1, $outcome->catalogProductId);
+        $this->assertSame(MatchReason::Linked, $outcome->reason);
+    }
+
+    public function test_ac53_line_without_unit_matches_any_product_unit(): void
+    {
+        $candidates = [$this->candidate(1, 'Uova', CatalogUnit::Piece), $this->candidate(2, 'Latte', CatalogUnit::L)];
+
+        $this->assertSame(1, $this->matcher()->match('UOVA', null, $candidates)->catalogProductId);
+        $this->assertSame(2, $this->matcher()->match('LATTE', null, $candidates)->catalogProductId);
+    }
+
+    public function test_ac53_unit_mismatch_never_falls_back_to_another_product(): void
+    {
+        $candidates = [
+            $this->candidate(1, 'Mele Golden Delicious', CatalogUnit::Kg),
+            $this->candidate(2, 'Mele Delicious Rosse', CatalogUnit::Piece),
+        ];
+
+        $outcome = $this->matcher()->match('MELE GOLDEN DELICIOUS', CatalogUnit::Piece, $candidates);
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::UnitMismatch, $outcome->reason);
+    }
+
+    public function test_ac53_a_product_that_is_not_a_candidate_is_never_linked(): void
+    {
+        $candidates = [$this->candidate(1, 'Banane')];
+
+        $outcome = $this->matcher()->match('ANANAS', null, $candidates);
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::BelowThreshold, $outcome->reason);
+    }
+
+    public function test_ac53_best_visible_candidate_is_linked_when_the_better_product_is_not_offered(): void
+    {
+        $candidates = [$this->candidate(7, 'Mele Golden Delicious'), $this->candidate(1, 'Banane')];
+
+        $outcome = $this->matcher()->match('MELE GOLDEN DELICIOUS ROSSE', null, $candidates);
+
+        $this->assertSame(7, $outcome->catalogProductId);
+    }
+
+    public function test_ac70_below_threshold_leaves_unlinked(): void
+    {
+        $outcome = $this->matcher()->match('PASTA DE CECCO', null, $this->fruitCandidates());
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::BelowThreshold, $outcome->reason);
+        $this->assertLessThan(0.6, $outcome->bestScore);
+    }
+
+    public function test_ac70_threshold_is_inclusive_and_configurable(): void
+    {
+        $linked = $this->matcher(0.625)->match('BANANE CHIQUITA', null, $this->fruitCandidates());
+        $unlinked = $this->matcher(0.63)->match('BANANE CHIQUITA', null, $this->fruitCandidates());
+
+        $this->assertSame(1, $linked->catalogProductId);
+        $this->assertNull($unlinked->catalogProductId);
+        $this->assertSame(MatchReason::BelowThreshold, $unlinked->reason);
+    }
+
+    public function test_ac70_insufficient_lead_over_the_second_best_leaves_unlinked(): void
+    {
+        $outcome = $this->matcher()->match('PESCHE', null, $this->fruitCandidates());
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::NoLead, $outcome->reason);
+        $this->assertGreaterThanOrEqual(0.6, $outcome->bestScore);
+        $this->assertLessThan(0.1, $outcome->bestScore - $outcome->secondScore);
+    }
+
+    public function test_ac70_tie_between_varieties_leaves_unlinked(): void
+    {
+        $outcome = $this->matcher()->match('LIMONI', null, $this->fruitCandidates());
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::NoLead, $outcome->reason);
+        $this->assertSame($outcome->bestScore, $outcome->secondScore);
+    }
+
+    public function test_ac70_never_falls_back_to_the_second_best(): void
+    {
+        $outcome = $this->matcher()->match('MELE', null, $this->fruitCandidates());
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::NoLead, $outcome->reason);
+    }
+
+    public function test_ac70_lead_is_configurable(): void
+    {
+        $candidates = $this->fruitCandidates();
+
+        $this->assertNull($this->matcher(0.6, 0.1)->match('PESCHE', null, $candidates)->catalogProductId);
+        $this->assertSame(10, $this->matcher(0.6, 0.0)->match('PESCHE', null, $candidates)->catalogProductId);
+    }
+
+    public function test_ac70_description_without_tokens_is_not_linked(): void
+    {
+        $outcome = $this->matcher()->match('1 KG 500 G', null, $this->fruitCandidates());
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(MatchReason::NoTokens, $outcome->reason);
+    }
+
+    public function test_ac70_unrelated_description_scores_zero(): void
+    {
+        $outcome = $this->matcher()->match('TAVOLA', null, [$this->candidate(1, 'Banane')]);
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertSame(0.0, $outcome->bestScore);
+    }
+
+    public function test_ac71_same_input_gives_the_same_result(): void
+    {
+        $matcher = $this->matcher();
+        $candidates = $this->fruitCandidates();
+
+        foreach (['BANANE CHIQUITA', 'PESCHE', 'LIMONI', 'PASTA DE CECCO', 'MELE GOLD'] as $description) {
+            $first = $matcher->match($description, null, $candidates);
+
+            $this->assertEquals($first, $matcher->match($description, null, $candidates));
+            $this->assertEquals($first, $this->matcher()->match($description, null, $candidates));
+        }
+    }
+
+    public function test_ac71_candidate_order_does_not_change_the_result(): void
+    {
+        $candidates = $this->fruitCandidates();
+        $reversed = array_reverse($candidates);
+        $rotated = [...array_slice($candidates, 3), ...array_slice($candidates, 0, 3)];
+
+        foreach (['BANANE CHIQUITA', 'PESCHE', 'LIMONI', 'MELE GOLD', 'INSAL ROMANA', 'PASTA DE CECCO'] as $description) {
+            $expected = $this->matcher()->match($description, null, $candidates);
+
+            $this->assertEquals($expected, $this->matcher()->match($description, null, $reversed), $description);
+            $this->assertEquals($expected, $this->matcher()->match($description, null, $rotated), $description);
+        }
+    }
+
+    public function test_ac71_scores_are_rounded_to_four_decimals(): void
+    {
+        $outcome = $this->matcher()->match('CAVOLFIORE', null, [$this->candidate(14, 'Cavolfiori Bianchi')]);
+
+        $this->assertSame(round($outcome->bestScore, 4), $outcome->bestScore);
+    }
+
+    public function test_normalisation_folds_accents_and_apostrophes_and_ignores_case(): void
+    {
+        $candidates = [$this->candidate(1, 'Caffè Macinato'), $this->candidate(2, 'Banane')];
+
+        $this->assertSame(1, $this->matcher()->match("CAFFE' MACINATO", null, $candidates)->catalogProductId);
+        $this->assertSame(1, $this->matcher()->match('caffè macinato', null, $candidates)->catalogProductId);
+        $this->assertSame(1, $this->matcher()->match('Caffe Macinato', null, $candidates)->catalogProductId);
+    }
+
+    #[DataProvider('droppedTokens')]
+    public function test_normalisation_drops_stop_words_and_size_tokens(string $description): void
+    {
+        $outcome = $this->matcher()->match($description, null, [$this->candidate(1, 'Banane'), $this->candidate(2, 'Ananas')]);
+
+        $this->assertSame(1, $outcome->catalogProductId, $description);
+        $this->assertEqualsWithDelta(1.0, $outcome->bestScore, 0.0001, $description);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function droppedTokens(): array
+    {
+        return [
+            'weight in kg' => ['BANANE 1 KG'],
+            'glued weight' => ['BANANE 500G'],
+            'glued decimal weight' => ['BANANE 1.5KG'],
+            'pieces' => ['BANANE X 2 PZ'],
+            'stop words' => ['BANANE DI CON IN'],
+            'liter unit' => ['BANANE 1 LT'],
+            'single character token' => ['BANANE K'],
+        ];
+    }
+
+    public function test_normalisation_prefix_of_at_least_three_characters_counts_as_abbreviation(): void
+    {
+        $candidates = [$this->candidate(7, 'Mele Golden Delicious'), $this->candidate(3, 'Pere Abate Fetel')];
+
+        $linked = $this->matcher()->match('MELE GOLD', null, $candidates);
+        $this->assertSame(7, $linked->catalogProductId);
+
+        $short = $this->matcher()->match('MELE GO', null, $candidates);
+        $this->assertNull($short->catalogProductId);
+        $this->assertSame(MatchReason::BelowThreshold, $short->reason);
+    }
+
+    public function test_normalisation_similar_spelling_counts_through_trigram_dice(): void
+    {
+        $candidates = [$this->candidate(1, 'Banane'), $this->candidate(2, 'Ananas')];
+
+        $this->assertSame(1, $this->matcher()->match('BANANA', null, $candidates)->catalogProductId);
+        $this->assertSame(1, $this->matcher()->match('BANANE', null, [$this->candidate(1, 'Banana')])->catalogProductId);
+    }
+
+    public function test_normalisation_exact_token_scores_higher_than_prefix_and_trigram(): void
+    {
+        $exact = $this->matcher(0.01)->match('INSALATA', null, [$this->candidate(1, 'Insalata')]);
+        $prefix = $this->matcher(0.01)->match('INSAL', null, [$this->candidate(1, 'Insalata')]);
+        $dice = $this->matcher(0.01)->match('INSALATE', null, [$this->candidate(1, 'Insalata')]);
+
+        $this->assertEqualsWithDelta(1.0, $exact->bestScore, 0.0001);
+        $this->assertGreaterThan($prefix->bestScore, $exact->bestScore);
+        $this->assertGreaterThan(0.0, $dice->bestScore);
+        $this->assertLessThan($exact->bestScore, $dice->bestScore);
+    }
+
+    #[DataProvider('invalidConfig')]
+    public function test_constructor_rejects_out_of_range_config(float $threshold, float $minLead): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new ProductMatcher($threshold, $minLead);
+    }
+
+    /**
+     * @return array<string, array{float, float}>
+     */
+    public static function invalidConfig(): array
+    {
+        return [
+            'zero threshold' => [0.0, 0.1],
+            'negative threshold' => [-0.5, 0.1],
+            'threshold above one' => [1.1, 0.1],
+            'negative lead' => [0.6, -0.1],
+            'lead of one' => [0.6, 1.0],
+        ];
+    }
+
+    public function test_constructor_accepts_the_boundary_values(): void
+    {
+        $this->assertInstanceOf(MatchOutcome::class, (new ProductMatcher(1.0, 0.0))->match('BANANE', null, []));
+        $this->assertInstanceOf(MatchOutcome::class, (new ProductMatcher(0.01, 0.99))->match('BANANE', null, []));
+    }
+}

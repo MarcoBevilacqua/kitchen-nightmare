@@ -109,14 +109,52 @@ class Receipt extends Model
         }
 
         return $query
+            ->withComputedTotal()
+            ->orderByRaw("COALESCE(receipts.purchase_date, (receipts.created_at AT TIME ZONE 'Europe/Rome')::date) DESC")
+            ->orderByDesc('receipts.created_at')
+            ->orderByDesc('receipts.id');
+    }
+
+    /**
+     * Add `items_count` and `computed_total` (item lines only, sum of net prices, '0.00' when none).
+     *
+     * @param  Builder<Receipt>  $query
+     * @return Builder<Receipt>
+     */
+    public function scopeWithComputedTotal(Builder $query): Builder
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select('receipts.*');
+        }
+
+        return $query
             ->withCount(['lines as items_count' => fn (Builder $lines) => $lines->where('kind', ReceiptLineKind::Item->value)])
             ->selectRaw(
                 'COALESCE((SELECT SUM(net_price) FROM receipt_lines WHERE receipt_lines.receipt_id = receipts.id AND receipt_lines.kind = ?), 0)::numeric(12,2) AS computed_total',
                 [ReceiptLineKind::Item->value],
-            )
-            ->orderByRaw("COALESCE(receipts.purchase_date, (receipts.created_at AT TIME ZONE 'Europe/Rome')::date) DESC")
-            ->orderByDesc('receipts.created_at')
-            ->orderByDesc('receipts.id');
+            );
+    }
+
+    /**
+     * Other Receipts of the same User with the same store (ignoring case), purchase date and printed total (R11, AC-63).
+     * Nothing matches unless the Receipt has all three, and failed Receipts never count.
+     *
+     * @param  Builder<Receipt>  $query
+     * @return Builder<Receipt>
+     */
+    public function scopePossibleDuplicatesOf(Builder $query, Receipt $receipt): Builder
+    {
+        if ($receipt->store_name === null || $receipt->purchase_date === null || $receipt->printed_total === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query
+            ->where('receipts.user_id', $receipt->user_id)
+            ->where('receipts.id', '<>', $receipt->id)
+            ->where('receipts.status', '<>', ReceiptStatus::Failed->value)
+            ->whereRaw('lower(receipts.store_name) = lower(?)', [$receipt->store_name])
+            ->whereDate('receipts.purchase_date', $receipt->purchase_date->toDateString())
+            ->where('receipts.printed_total', $receipt->printed_total);
     }
 
     /**

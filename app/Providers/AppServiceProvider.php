@@ -5,6 +5,7 @@ namespace App\Providers;
 use Anthropic\Client as AnthropicClient;
 use App\Contracts\ReceiptExtractor;
 use App\Receipts\Extraction\Claude\ClaudeReceiptExtractor;
+use App\Receipts\Matching\ProductMatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -25,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AnthropicClient::class, fn (): AnthropicClient => new AnthropicClient(
             apiKey: (string) config('services.anthropic.key'),
             requestOptions: ['timeout' => (float) config('receipts.claude.timeout_seconds')],
+        ));
+
+        $this->app->bind(ProductMatcher::class, fn (): ProductMatcher => new ProductMatcher(
+            threshold: (float) config('receipts.matching.threshold'),
+            minLead: (float) config('receipts.matching.min_lead'),
         ));
 
         $this->app->bind(ReceiptExtractor::class, fn ($app): ReceiptExtractor => match (config('receipts.extractor')) {

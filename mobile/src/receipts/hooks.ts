@@ -41,7 +41,16 @@ export function useReceipt(id: string) {
   // `<Receipt, ApiError>` keeps the data type `Receipt` (with optional `lines`) even though the seed is a list row.
   return useQuery<Receipt, ApiError>({
     queryKey: detailKey(id),
-    queryFn: () => getReceipt(id),
+    queryFn: async () => {
+      // Read the cached status before the fetch: it tells us whether this fetch is a poll of a `processing` receipt.
+      const wasProcessing = queryClient.getQueryData<Receipt>(detailKey(id))?.status === 'processing';
+      const receipt = await getReceipt(id);
+      if (wasProcessing && receipt.status !== 'processing') {
+        // The list row still says `processing` (or shows stale totals): refresh it. `exact` spares the detail queries.
+        void queryClient.invalidateQueries({ queryKey: LIST_KEY, exact: true });
+      }
+      return receipt;
+    },
     // A list row has no `lines`, which `Receipt` allows (`lines?`), so it is a valid placeholder.
     initialData: () => queryClient.getQueryData<ReceiptSummary[]>(LIST_KEY)?.find((receipt) => receipt.id === id),
     // `false` stops the polling: the function runs again after every fetch.

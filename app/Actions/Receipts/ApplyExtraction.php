@@ -2,16 +2,23 @@
 
 namespace App\Actions\Receipts;
 
+use App\Enums\QuantitySource;
 use App\Enums\ReceiptFailureReason;
+use App\Enums\ReceiptLineKind;
 use App\Enums\ReceiptStatus;
 use App\Models\CatalogProduct;
 use App\Models\Receipt;
 use App\Models\ReceiptDescriptionLink;
 use App\Models\ReceiptLine;
+use App\Models\User;
 use App\Receipts\Extraction\ExtractedReceipt;
 use App\Receipts\Extraction\ExtractedReceiptNormalizer;
+use App\Receipts\Extraction\LineDraft;
 use App\Receipts\Extraction\LineQuantityResolver;
 use App\Receipts\Extraction\LineQuantityState;
+use App\Receipts\Extraction\ResolvedQuantity;
+use App\Receipts\Matching\MatchCandidate;
+use App\Receipts\Matching\ProductMatcher;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,6 +31,8 @@ class ApplyExtraction
         private readonly FailExtraction $failExtraction,
         private readonly ExtractedReceiptNormalizer $normalizer,
         private readonly LineQuantityResolver $resolver,
+        private readonly ProductMatcher $matcher,
+        private readonly ConfirmReceiptAutomatically $confirmAutomatically,
     ) {}
 
     public function __invoke(Receipt $receipt, ExtractedReceipt $extracted): void
@@ -41,38 +50,40 @@ class ApplyExtraction
                 return;
             }
 
+            $now = now()->startOfSecond();
             $user = $locked->user;
             $normalized = $this->normalizer->normalize($extracted);
 
-            $keys = [];
-            foreach ($normalized->lines as $draft) {
-                $keys[ReceiptDescriptionLink::key($draft->description)] = true;
-            }
-
             /** @var array<string, int> $linked description_key => catalog_product_id */
-            $linked = [];
-            if ($keys !== [] && $user !== null) {
-                $linked = ReceiptDescriptionLink::query()
-                    ->where('user_id', $user->id)
-                    ->whereIn('description_key', array_keys($keys))
-                    ->whereIn('catalog_product_id', CatalogProduct::query()->visibleTo($user)->select('catalog_products.id'))
-                    ->pluck('catalog_product_id', 'description_key')
-                    ->all();
+            $linked = $this->rememberedLinks($user, $normalized->lines);
+
+            $candidates = $this->candidatesFor($user, $normalized->lines, $linked);
+            $automatic = [];
+            foreach ($normalized->lines as $index => $draft) {
+                if (! $this->isLinkable($draft) || isset($linked[ReceiptDescriptionLink::key($draft->description)])) {
+                    continue;
+                }
+
+                $automatic[$index] = $this->matcher->match($draft->description, $draft->unit, $candidates)->catalogProductId;
             }
 
+            $linkedIds = array_values(array_unique(array_merge(array_values($linked), array_filter($automatic))));
             $products = collect();
-            if ($linked !== [] && $user !== null) {
+            if ($linkedIds !== [] && $user !== null) {
                 $products = CatalogProduct::query()
                     ->withPricesFor($user)
-                    ->whereIn('catalog_products.id', array_values($linked))
+                    ->whereIn('catalog_products.id', $linkedIds)
                     ->get()
                     ->keyBy('id');
             }
 
             $position = 0;
-            foreach ($normalized->lines as $draft) {
+            foreach ($normalized->lines as $index => $draft) {
                 $position++;
-                $productId = $draft->description === '' ? null : ($linked[ReceiptDescriptionLink::key($draft->description)] ?? null);
+                $productId = null;
+                if ($this->isLinkable($draft)) {
+                    $productId = $linked[ReceiptDescriptionLink::key($draft->description)] ?? $automatic[$index] ?? null;
+                }
                 $product = $productId === null ? null : $products->get($productId);
                 $productId = $product?->id;
 
@@ -84,6 +95,10 @@ class ApplyExtraction
                     $product?->unit,
                     $product === null ? null : (is_string($product->getAttribute('effective_price')) ? $product->getAttribute('effective_price') : null),
                 );
+
+                if ($resolved->source === QuantitySource::Estimated && $this->outOfRange($resolved->quantity)) {
+                    $resolved = new ResolvedQuantity(null, null, QuantitySource::Unknown);
+                }
 
                 ReceiptLine::query()->create([
                     'receipt_id' => $locked->id,
@@ -110,11 +125,93 @@ class ApplyExtraction
                 'store_name' => $normalized->storeName,
                 'purchase_date' => $normalized->purchaseDate,
                 'printed_total' => $normalized->printedTotal,
-                'extracted_at' => now(),
+                'extracted_at' => $now,
             ])->save();
+
+            ($this->confirmAutomatically)($locked, $now);
 
             $receipt->setRawAttributes($locked->getAttributes(), true);
         });
+    }
+
+    /**
+     * @param  list<LineDraft>  $drafts
+     * @return array<string, int> description_key => catalog_product_id, only products the User can still see
+     */
+    private function rememberedLinks(?User $user, array $drafts): array
+    {
+        $keys = [];
+        foreach ($drafts as $draft) {
+            if ($this->isLinkable($draft)) {
+                $keys[ReceiptDescriptionLink::key($draft->description)] = true;
+            }
+        }
+
+        if ($keys === [] || $user === null) {
+            return [];
+        }
+
+        /** @var array<string, int> */
+        return ReceiptDescriptionLink::query()
+            ->where('user_id', $user->id)
+            ->whereIn('description_key', array_keys($keys))
+            ->whereIn('catalog_product_id', CatalogProduct::query()->visibleTo($user)->select('catalog_products.id'))
+            ->pluck('catalog_product_id', 'description_key')
+            ->all();
+    }
+
+    /**
+     * The User's visible products, loaded once, only when some line still needs matching (plan D8).
+     *
+     * @param  list<LineDraft>  $drafts
+     * @param  array<string, int>  $linked
+     * @return list<MatchCandidate>
+     */
+    private function candidatesFor(?User $user, array $drafts, array $linked): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        $needsMatching = false;
+        foreach ($drafts as $draft) {
+            if ($this->isLinkable($draft) && ! isset($linked[ReceiptDescriptionLink::key($draft->description)])) {
+                $needsMatching = true;
+                break;
+            }
+        }
+
+        if (! $needsMatching) {
+            return [];
+        }
+
+        $candidates = [];
+        $products = CatalogProduct::query()
+            ->visibleTo($user)
+            ->select(['catalog_products.id', 'catalog_products.name', 'catalog_products.unit'])
+            ->orderBy('catalog_products.id')
+            ->get();
+
+        foreach ($products as $product) {
+            $candidates[] = new MatchCandidate($product->id, $product->name, $product->unit);
+        }
+
+        return $candidates;
+    }
+
+    private function isLinkable(LineDraft $draft): bool
+    {
+        return $draft->kind === ReceiptLineKind::Item && ! $draft->isVoidOrReturn && $draft->description !== '';
+    }
+
+    private function outOfRange(?string $quantity): bool
+    {
+        if ($quantity === null) {
+            return false;
+        }
+
+        /** @var numeric-string $quantity */
+        return bccomp($quantity, '1000000', 3) >= 0 || bccomp($quantity, '0', 3) < 0;
     }
 
     private function net(string $linePrice, string $discount): string

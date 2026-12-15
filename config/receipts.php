@@ -53,4 +53,20 @@ return [
         'max_image_edge' => 1568,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Automatic product matching (R15)
+    |--------------------------------------------------------------------------
+    |
+    | A line is linked only when the best score reaches `threshold` and leads the
+    | second best by at least `min_lead`. Calibrated in task A9 (plan 12.3, D9).
+    | A change needs a deploy.
+    |
+    */
+
+    'matching' => [
+        'threshold' => (float) env('RECEIPT_MATCH_THRESHOLD', 0.55),
+        'min_lead' => (float) env('RECEIPT_MATCH_MIN_LEAD', 0.1),
+    ],
+
 ];

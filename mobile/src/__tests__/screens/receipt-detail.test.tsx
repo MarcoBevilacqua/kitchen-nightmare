@@ -137,6 +137,35 @@ describe('Receipt detail: states', () => {
   }, 15000);
 });
 
+describe('Receipt detail: after processing', () => {
+  it('AC-57 a receipt confirmed during processing shows the read-only confirmed view', async () => {
+    getReceipt
+      .mockResolvedValueOnce(makeReceipt({ status: 'processing', lines: [] }))
+      .mockResolvedValue(
+        makeReceipt({ status: 'confirmed', confirmed_at: '2026-12-15T08:00:00+00:00', lines: [makeLine({ description: 'PATATE' })] }),
+      );
+    await openDetail();
+    expect(await screen.findByText('Stiamo leggendo lo scontrino…')).toBeOnTheScreen();
+
+    // The next poll comes after 2 s.
+    expect(await screen.findByText('Vedi file originale', {}, { timeout: 5000 })).toBeOnTheScreen();
+    expect(screen.getByText('PATATE')).toBeOnTheScreen();
+    expect(screen.queryByText('Conferma')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Elimina')).not.toBeOnTheScreen();
+  }, 15000);
+
+  it('AC-58 a receipt sent to review after processing shows the review view', async () => {
+    getReceipt
+      .mockResolvedValueOnce(makeReceipt({ status: 'processing', lines: [] }))
+      .mockResolvedValue(makeReceipt({ status: 'to_review' }));
+    await openDetail();
+    expect(await screen.findByText('Stiamo leggendo lo scontrino…')).toBeOnTheScreen();
+
+    expect(await screen.findByText('Conferma', {}, { timeout: 5000 })).toBeOnTheScreen();
+    expect(screen.getByText('COCA COLA 4X660ML')).toBeOnTheScreen();
+  }, 15000);
+});
+
 describe('Receipt detail: to review', () => {
   it('AC-8 and AC-9 show the header and each line with description, quantity, source and price', async () => {
     getReceipt.mockResolvedValue(

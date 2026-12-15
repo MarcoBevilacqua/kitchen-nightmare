@@ -123,6 +123,59 @@ describe('useReceipt', () => {
     expect(getReceipt).toHaveBeenCalledTimes(3);
   });
 
+  it('AC-57 polling stops on confirmed and refreshes the list', async () => {
+    jest.useFakeTimers();
+    client.setQueryData(['receipts'], [makeSummary({ status: 'processing' })]);
+    getReceipt
+      .mockResolvedValueOnce(makeReceipt({ status: 'processing', lines: [] }))
+      .mockResolvedValue(makeReceipt({ status: 'confirmed', confirmed_at: '2026-12-15T08:00:00+00:00' }));
+
+    const { result } = await renderHook(() => useReceipt('r1'), { wrapper });
+    await waitFor(() => expect(getReceipt).toHaveBeenCalledTimes(1));
+    // Still processing: the list is left alone.
+    expect(client.getQueryState(['receipts'])?.isInvalidated).toBe(false);
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(result.current.data?.status).toBe('confirmed'));
+
+    // Nobody observes the list here, so it is marked stale instead of being refetched.
+    expect(client.getQueryState(['receipts'])?.isInvalidated).toBe(true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10000);
+    });
+    expect(getReceipt).toHaveBeenCalledTimes(2);
+  });
+
+  it('AC-58 the list is refreshed when processing ends in to_review', async () => {
+    jest.useFakeTimers();
+    client.setQueryData(['receipts'], [makeSummary({ status: 'processing' })]);
+    getReceipt
+      .mockResolvedValueOnce(makeReceipt({ status: 'processing', lines: [] }))
+      .mockResolvedValue(makeReceipt({ status: 'to_review' }));
+
+    const { result } = await renderHook(() => useReceipt('r1'), { wrapper });
+    await waitFor(() => expect(getReceipt).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    await waitFor(() => expect(result.current.data?.status).toBe('to_review'));
+
+    expect(client.getQueryState(['receipts'])?.isInvalidated).toBe(true);
+  });
+
+  it('does not touch the list when a non-processing receipt is fetched', async () => {
+    client.setQueryData(['receipts'], [makeSummary()]);
+    getReceipt.mockResolvedValue(makeReceipt());
+
+    const { result } = await renderHook(() => useReceipt('r1'), { wrapper });
+    await waitFor(() => expect(getReceipt).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+    expect(client.getQueryState(['receipts'])?.isInvalidated).toBe(false);
+  });
+
   it('shows the list row at once as initial data', async () => {
     const summary = makeSummary({ status: 'processing' });
     client.setQueryData(['receipts'], [summary]);

@@ -1,5 +1,90 @@
 # Review: 002 Grocery receipt extraction
 
+## Review 2 (2026-12-15), phase `mvp`
+
+Scope: the same as Review 1. The MVP ACs from spec §10, as amended by the changelog of 2026-12-14 (HEIC later; review edits later except deleting a line) and 2026-12-15 (no `ReceiptConfirmed` event). Split ACs are judged on their MVP part only. Tasks A1 to A8 and M1 to M7. Branch `feat/002-grocery-receipt-extraction` at `d90a015`, working tree clean.
+
+**Changes since Review 1 (`b4de26e`):** none to code or tests. `git diff b4de26e..d90a015` touches only `review.md`, `spec.md` (one changelog line) and `tasks.md` (V ticked). This run re-checked the code independently and re-ran every gate. I re-read `ApplyExtraction`, `ReceiptPolicy`, every receipt controller, `ReceiptFileController`, both Resources against `mobile/src/api/types.ts`, the routes, and the mobile secret storage. S1 and S3 are still present in the code, unchanged.
+
+### Gates
+| Gate | Result |
+|---|---|
+| `php artisan test --compact` (full suite) | 892 passed, 1 skipped (`ImagickCapabilitiesTest` HEIC, P11 reason), 4679 assertions, 303 s, exit 0 |
+| `pint --test` | pass (262 files) |
+| `phpstan analyse` (level 7) | no errors |
+| `npm test` (mobile) | 48 suites, 503 tests passed |
+| `npm run lint` (mobile) | clean |
+| `npm run typecheck` (mobile) | clean |
+| `route:list --path=api/v1/receipt` | 8 routes, matching plan §4 MVP rows (consent GET/PUT, receipts GET/POST, show, file, lines DELETE with scoped bindings, confirm). No later routes are registered |
+
+### AC matrix (MVP)
+| AC | Test(s) | Implementation | Verdict | Note |
+|---|---|---|---|---|
+| AC-1 (no HEIC) | `ReceiptUploadTest::test_ac1_accepted_formats_create_a_processing_receipt_and_queue_extraction`; `receipt-upload.test.tsx › AC-1`; `receipt-detail.test.tsx › AC-1`; `hooks.test.tsx` polling | `StoreReceiptRequest`, `UploadReceipt`, `ReceiptController@store`; `new.tsx`, `useReceipt` | ✅ | |
+| AC-2 (HEIC rejected) | `ReceiptUploadTest::test_ac2_*` (3); `limits.test.ts`; `receipt-upload.test.tsx › AC-2` | content-sniffed `mimetypes` + stored-set check; `limits.ts` | ✅ | |
+| AC-3 | `ReceiptUploadTest::test_ac3_files_over_5_mb_are_rejected`; mobile AC-3 tests | `max:5120`; `receipts_file_size_check` | ✅ | |
+| AC-4 | `ReceiptUploadTest::test_ac4_multi_page_pdf_is_rejected`; `PdfPageCounterTest`; mobile AC-4 | `SinglePagePdf`, `PdfPageCounter` | ✅ | |
+| AC-5 | `ReceiptUploadTest::test_ac5_missing_file_is_required`; mobile AC-5 | `bail|required|file` | ✅ | |
+| AC-6 | `ReceiptAccessTest::test_ac6_guest_gets_401_and_no_data_on_every_receipt_route`; `RouteContractTest`; `navigation.test.tsx › AC-6 (spec 002)` | `auth:sanctum, verified` group; `(app)` guard | ✅ | |
+| AC-7 | `ReceiptAccessTest::test_ac7_*` (2), `test_ac48_unverified_user_is_refused_on_the_read_routes` | `verified` middleware | ✅ | |
+| AC-8 | `ExtractReceiptTest::test_ac8_*`; `ReceiptShowTest::test_ac8_*`; `receipt-detail.test.tsx › AC-8 and AC-9` | `ExtractReceipt` → `ApplyExtraction`; Resources | ✅ | |
+| AC-9 | `ExtractReceiptTest::test_ac9_*`; `ExtractedReceiptNormalizerTest::test_ac9_*` (4) | normaliser header rules | ✅ | |
+| AC-10 | `ExtractedReceiptNormalizerTest::test_ac10_*` (3); `format.test.ts › AC-10` | `::pack`, `PackSizeUnit::toBase` | ✅ | |
+| AC-11 | `ExtractedReceiptNormalizerTest::test_ac11_*` (2) | `::multi` | ✅ | |
+| AC-12 | `ExtractedReceiptNormalizerTest::test_ac12_*` | `::weighed` | ✅ | |
+| AC-13 | `QuantityEstimatorTest::test_ac13_r1_*`; `LineQuantityResolverTest`; `ExtractReceiptTest::test_ac13_*` (2) | `QuantityEstimator`, `LineQuantityResolver`, `ApplyExtraction` | ✅ | Cannot happen for real Users in the MVP, because nothing creates links (changelog 2026-12-14) |
+| AC-14 | `ExtractReceiptTest::test_ac14_*`; `LineQuantityResolverTest::test_ac14_*` | resolver → `unknown` | ✅ | |
+| AC-15 | `ExtractReceiptTest::test_ac15_*`, `test_r13_*`; `ApplyExtractionTest::test_ac15_ac13_*` | `ApplyExtraction` auto-link | ⚠️ | S1 is still open: unrecognised drafts are also linked. Not reachable in the MVP |
+| AC-16 | `ExtractedReceiptNormalizerTest::test_ac16_*` (6); `ReceiptSchemaConstraintsTest` net_price; `ReceiptListingTest::test_r5_*` | normaliser; generated STORED `net_price` | ✅ | |
+| AC-17 | `ExtractedReceiptNormalizerTest::test_ac17_*` (2) | normaliser drops non-items | ✅ | |
+| AC-18 | `ExtractedReceiptNormalizerTest::test_ac18_*` (3); `ReceiptShowTest::test_ac18_*`; `receipt-detail.test.tsx › AC-18` | normaliser; `forListing()` sums items only | ✅ | |
+| AC-20 (status, message) | `ExtractReceiptTest::test_ac20_*`; `receipt-detail.test.tsx › AC-20` | `ApplyExtraction`; detail screen | ✅ | |
+| AC-21 (failed, message) | `ExtractReceiptTest::test_ac21_*` (4); `FailExtractionTest`; Claude classifier, mapper and extractor `test_ac21_*`; `receipt-detail.test.tsx › AC-21` (2) | `ExtractReceipt`, `FailExtraction`, `ClaudeErrorClassifier` | ✅ | S3 (timeout budget) still open |
+| AC-22 | `ExtractedReceiptNormalizerTest::test_ac22_*` | normaliser `void_or_return` | ✅ | |
+| AC-25 (delete a line) | `ReceiptLineTest::test_ac25_*` (2); `receipt-detail.test.tsx › AC-25` (3), `› 409 on delete` | `DeleteReceiptLine`, `ReceiptLineController@destroy` | ✅ | |
+| AC-26 (discard) | `ReceiptLineTest::test_ac26_*`; `receipt-detail.test.tsx › AC-26` | same | ✅ | |
+| AC-30 | `ReceiptConfirmTest::test_ac30_*` (3), twice → 409, processing/failed → 409; `receipt-detail.test.tsx › AC-30` | `ConfirmReceipt`, `ReceiptConfirmationController` | ✅ | No event, as the plan requires |
+| AC-31 | `ReceiptConfirmTest::test_ac31_*`; `receipt-detail.test.tsx › AC-31` | `ConfirmReceipt::lineErrors` | ✅ | |
+| AC-32 | `ReceiptConfirmTest::test_ac32_*` (provider incl. null price with discount); `confirmErrors.test.ts`; `receipt-detail.test.tsx › AC-32` | `ConfirmReceipt::lineErrors` on `line_price` | ✅ | |
+| AC-33 (deletions kept) | `ReceiptLineTest::test_ac33_*` | each delete persists | ✅ | |
+| AC-35 | `ReceiptShowTest::test_ac35_*`; `QuantityText.test.tsx` (2); `format.test.ts`; `receipt-detail.test.tsx › AC-35` | `ReceiptLineResource`; `QuantityText` | ✅ | |
+| AC-36 | `ReceiptConfirmTest::test_ac36_*`; `format.test.ts`; list and detail AC-36 | nullable date; `formatPurchaseDate` | ✅ | |
+| AC-42 | `ReceiptListTest::test_ac42_*` (2); `ReceiptListingTest::test_ac42_*` (3); `receipts-list.test.tsx › AC-42` | `scopeForListing`, `index` scoped by `user_id` | ✅ | |
+| AC-43 | `ReceiptListTest::test_ac43_*`; `receipts-list.test.tsx › AC-43` | `receipts/index.tsx` | ✅ | |
+| AC-44 (lines, labels, file) | `ReceiptShowTest::test_ac44_*`; `ReceiptFileTest::test_ac44_*` (2); `receipt-file.test.tsx › AC-44` (2); `download.test.ts` | `ReceiptFileController`; `downloadReceiptFile`; `file.tsx` | ✅ | |
+| AC-48 (view, delete line, confirm, file) | `ReceiptAccessTest::test_ac48_*` (provider: show, file, delete line, confirm; unknown id); `ReceiptLineTest::test_ac48_*` (3); `ReceiptConfirmTest::test_ac48_*` | `ReceiptPolicy` `denyAsNotFound`; `authorize()` in each action; `scopeBindings` | ✅ | Re-checked: all 4 receipt-bound actions call `authorize()` before any Action |
+| AC-49 (owner only) | `ReceiptFileTest::test_ac49_*` (2); Guest 401 on file | `downloadFile` policy; private `local` disk | ✅ | N1 still open (one tautological assertion) |
+| AC-50 | `ReceiptConsentTest::test_ac50_*` (6); `ClaudeRequestBuilderTest::test_r14_*`, `test_ac50_*`; `ClaudeReceiptExtractorTest::test_r14_*`; `receipt-upload.test.tsx › AC-50` (2) | `StoreReceiptRequest::authorize`, `AcceptReceiptConsent`, `ConsentNotice` | ✅ | |
+
+**Rules:** R1 to R8, R12, R13 and R14 are covered as described in Review 1 (✅). R13 still has the S1 caveat. R14 has been verified up to the serialised HTTP request but never sent live (S2).
+
+### Deferred to `later` (not marked ❌)
+- Entirely later: AC-19, AC-23, AC-24, AC-27, AC-28, AC-29, AC-34, AC-37, AC-38, AC-39, AC-40, AC-45, AC-46, AC-47; R9, R10, R11.
+- Later parts of split ACs: HEIC in AC-1, AC-2 and R8 (P11); AC-20 add by hand and delete; AC-21 retry and delete; AC-25 edits and add a line (P12/P13); AC-26 convert; AC-33 all edits; AC-44 "Reopen" and "no longer available"; AC-48 edit, reopen, retry and delete; AC-49 not served after deletion; R6 mismatch warning.
+- AC-37 (price part), AC-39 and AC-40 wait for spec 001 phase 2. The accuracy NFR and the 30 s p95 measurement are in P6. AC-41 has been removed.
+- Later-phase code the plan allows in the MVP is unchanged: the edit screens behind `REVIEW_EDITS_ENABLED = false`, the resolver branches, the `heic()` factory state and the HEIC mime values.
+
+### Cross-cutting checks (re-verified)
+- Authorization, the API contract (`types.ts` and the Resources match key by key), mobile secrets (token only in `tokenStore`/expo-secure-store, no AsyncStorage, no AI key, only `.env.example` committed, no `fetch` in screens), mass assignment, N+1, DB constraints, input validation, empty and error states, and scope: all unchanged from Review 1 and confirmed in the code.
+
+### Findings (by severity)
+**Blocking:** none.
+
+**Should fix (carried over, still open)**
+- **S1.** `app/Actions/Receipts/ApplyExtraction.php` still looks up remembered links for every draft whatever its `kind`: `$productId = $draft->description === '' ? null : ($linked[...] ?? null)`. An unrecognised or void draft whose description matches a link would break `receipt_lines_unrecognised_check` and fail the Receipt after 3 paid retries. It cannot happen in the MVP. Fix it before or with P12, with a regression test.
+- **S2.** The live smoke run against Claude (`receipts:extract-smoke`, JPG and PDF) has still not been done or recorded. This is a release gate before real Users.
+- **S3.** The timeout budget is unchanged: SDK `timeout_seconds` 60 with the default `maxRetries` 2, while the job `$timeout` is 80. Set `maxRetries: 0` or shrink the budget before production.
+
+**Nits:** N1 to N9 from Review 1 are all still open. One new nit:
+- N10. `GET /receipts` returns every Receipt of the User without pagination. That is fine for weekly receipts in the MVP, and the spec does not ask for paging. Revisit it before the history grows to hundreds of rows.
+- The N4 reminder still applies: the spec front matter still says `updated: 2026-12-13`, although the changelog has entries from 2026-12-15.
+
+### Verdict
+**Ready.** Every MVP AC and rule is covered, and all six gates pass on `d90a015`. Nothing has regressed since Review 1. S1 to S3 are still open with the same deadlines.
+
+**mvp verified** (2026-12-15, re-run). The spec status stays `in-progress`.
+
+
 ## Review 1 (2026-12-15), phase `mvp`
 
 Scope: the ACs that spec §10 assigns to the MVP, as amended by the changelog of 2026-12-14 (HEIC later, task P11; review edits later except deleting a line, tasks P12/P13) and 2026-12-15 (no `ReceiptConfirmed` event in spec 002), and plan §0. Split ACs are judged on their MVP part only: AC-1/AC-2 (no HEIC), AC-20 (status and message), AC-21 (status `failed` and message), AC-25 (delete a line), AC-26 (discard), AC-33 (deletions kept), AC-44 (lines, labels, original file), AC-48 (view, delete a line, confirm, original file), AC-49 (only the owner downloads), R6 (computed total). Rules R1–R8, R12, R13, R14. Tasks A1–A8 and M1–M7. Branch `feat/002-grocery-receipt-extraction` at `b4de26e`.

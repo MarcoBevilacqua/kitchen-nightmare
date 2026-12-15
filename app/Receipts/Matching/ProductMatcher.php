@@ -11,6 +11,10 @@ use InvalidArgumentException;
  * Links a printed receipt description to one catalog product by token scoring (spec 002 R15, plan 12.3).
  *
  * Pure: no database, deterministic. It never falls back to the second-best product.
+ *
+ * Processing-word guard (plan D12): a description that carries a processing or compound-product word the best product's
+ * name does not carry ("SUCCO ANANAS" against "Ananas") is never linked, because token scoring alone cannot tell juice
+ * from fruit.
  */
 final class ProductMatcher
 {
@@ -20,6 +24,32 @@ final class ProductMatcher
      * @var list<string>
      */
     private const array STOP_WORDS = ['di', 'da', 'a', 'e', 'o', 'con', 'in', 'al', 'alla', 'del', 'della', 'x', 'tipo', 'g', 'gr', 'kg', 'ml', 'cl', 'l', 'lt', 'pz'];
+
+    /**
+     * Words that mark a processed, preserved, cooked or compound good (juice, jam, frozen, canned, snack, dessert...).
+     * Written from general knowledge of Italian grocery receipts and from the tuning fixture only, never from the
+     * holdout set. Singular and plural, masculine and feminine forms are listed because a receipt token matches a word
+     * when it is equal to it or is a prefix of at least 3 characters ("SURG", "SCIROPP"). A word counts as present in a
+     * product name by the same rule, so "Agli Bianchi Secchi" keeps "secchi". Extend the list here, in one place.
+     *
+     * @var list<string>
+     */
+    private const array PROCESSING_WORDS = [
+        // Juices and drinks
+        'succo', 'succhi', 'spremuta', 'centrifugato', 'estratto', 'frullato', 'smoothie', 'nettare', 'bevanda', 'bibita', 'sciroppo',
+        // Jams, preserves, sauces, canned
+        'confettura', 'marmellata', 'composta', 'passata', 'sugo', 'salsa', 'polpa', 'pelati', 'concentrato', 'conserva',
+        'ketchup', 'maionese', 'pesto', 'scatola', 'sottaceto', 'sottaceti', 'sottolio', 'sciroppato', 'sciroppata', 'sciroppati', 'aceto',
+        // Frozen, dried, cooked, fried
+        'surgelato', 'surgelata', 'surgelati', 'surgelate', 'congelato', 'congelata', 'congelati', 'congelate',
+        'essiccato', 'essiccata', 'essiccati', 'essiccate', 'disidratato', 'disidratata', 'disidratati', 'disidratate',
+        'liofilizzato', 'fritto', 'fritta', 'fritti', 'fritte', 'cotto', 'cotta', 'cotti', 'cotte', 'precotto', 'precotta',
+        'lessato', 'lessata', 'lesso', 'lesse', 'arrosto', 'grigliato', 'grigliata', 'grigliati', 'grigliate',
+        'impanato', 'impanata', 'impanati', 'impanate', 'gratinato', 'ripieno', 'ripiena', 'ripieni', 'ripiene',
+        // Snacks, sweets, dairy and ready meals
+        'chips', 'patatine', 'yogurt', 'yoghurt', 'gelato', 'sorbetto', 'torta', 'crostata', 'biscotti', 'merendina', 'budino',
+        'crema', 'purea', 'gnocchi', 'vellutata', 'minestrone', 'zuppa', 'brodo', 'polpette', 'burger', 'hamburger', 'spiedini', 'pizza',
+    ];
 
     private const float PREFIX_SIMILARITY = 0.9;
 
@@ -74,11 +104,36 @@ final class ProductMatcher
             return new MatchOutcome(null, MatchReason::NoLead, $bestScore, $secondScore);
         }
 
+        $productTokens = $this->tokens($best['candidate']->name);
+        if (array_diff($this->processingWords($descriptionTokens), $this->processingWords($productTokens)) !== []) {
+            return new MatchOutcome(null, MatchReason::ProcessedGood, $bestScore, $secondScore);
+        }
+
         if ($lineUnit !== null && $lineUnit !== $best['candidate']->unit) {
             return new MatchOutcome(null, MatchReason::UnitMismatch, $bestScore, $secondScore);
         }
 
         return new MatchOutcome($best['candidate']->id, MatchReason::Linked, $bestScore, $secondScore);
+    }
+
+    /**
+     * The processing words the tokens stand for, each once.
+     *
+     * @param  list<string>  $tokens
+     * @return list<string>
+     */
+    private function processingWords(array $tokens): array
+    {
+        $found = [];
+        foreach ($tokens as $token) {
+            foreach (self::PROCESSING_WORDS as $word) {
+                if ($token === $word || (strlen($token) >= 3 && str_starts_with($word, $token))) {
+                    $found[$word] = true;
+                }
+            }
+        }
+
+        return array_map('strval', array_keys($found));
     }
 
     /**

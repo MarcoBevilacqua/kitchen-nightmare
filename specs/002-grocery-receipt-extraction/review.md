@@ -1,5 +1,159 @@
 # Review: 002 Grocery receipt extraction
 
+## Review 3 (2026-12-15), phase `mvp`
+
+Scope: task V2. Every MVP AC of spec §10 as amended on 2026-12-15 (automatic matching and Automatic confirmation, plan §12, D7 to D11). That means the old MVP ACs, plus AC-51 to AC-54, AC-56 to AC-58, AC-60 to AC-64 and AC-68 to AC-71, R15, R16, the MVP parts of R6 and R11 (as R16 conditions), and the amended AC-8 and AC-30. AC-55 is removed. AC-27, AC-59 and AC-65 to AC-67 are later. Tasks A1 to A11, M1 to M8. Branch `feat/002-grocery-receipt-extraction` at `465e445`, working tree clean.
+
+**Changes since Review 2 (`d90a015`):** four docs commits (`e786d72`, `3c400e4`, `187d53f`, `a796760`: Review 2, specs 000/004 amendments, the 002 amendment and plan §12) and one code commit, `465e445` (A9, A10, A11, M8). The code commit touches 33 files. New: `ProductMatcher`, `MatchCandidate`, `MatchOutcome`, `MatchReason`, `ConfirmationLineChecker`, `TotalMismatch`, `MarkReceiptConfirmed`, `ConfirmReceiptAutomatically`, the `matching` config block and the two `.env.example` keys, and the `ProductMatcher` binding. Changed: `ApplyExtraction` (item-only linking, matching, N8 guard, auto-confirm call), `ConfirmReceipt` (refactored onto the checker and `MarkReceiptConfirmed`), `Receipt` (`withComputedTotal`, `possibleDuplicatesOf`), and mobile `useReceipt` (list invalidation). There are no changes to routes, controllers, Resources, `types.ts`, migrations or dependencies (`git diff d90a015..HEAD -- routes app/Http database mobile/src/api composer.json` is empty apart from what is listed).
+
+**Migrations of this spec:** `2026_12_13_162828_create_receipts_table`, `2026_12_13_162836_create_receipt_lines_table`, `2026_12_13_162845_create_receipt_description_links_table`, `2026_12_13_162854_add_receipt_consent_to_users_table`, all from A1. **None is new since Review 2**, as plan §12.2 says (no schema change).
+
+### Gates
+| Gate | Result |
+|---|---|
+| `php artisan test --compact` (full suite) | 987 passed, 1 skipped (`ImagickCapabilitiesTest` HEIC, P11 reason), 5007 assertions, 351 s, exit 0. Review 2 had 892 passed, so 95 tests were added |
+| `pint --test` | pass (277 files) |
+| `phpstan analyse` (level 7) | no errors |
+| `route:list --path=api` | 25 routes. The 8 receipt routes are unchanged and match plan §4 MVP rows (consent GET/PUT, receipts GET/POST, show, file, lines DELETE, confirm). No new or later route |
+| `npm test` (mobile) | 48 suites, 508 tests passed (Review 2: 503) |
+| `npm run lint` (mobile) | clean |
+| `npm run typecheck` (mobile) | clean |
+
+### AC matrix (MVP)
+Rows for ACs that this amendment did not touch were re-checked against the code in `465e445`. Their tests still pass unchanged. Every `ExtractReceiptTest`/`ApplyExtractionTest` case that asserts `to_review` now includes a reason for review (an unclear line), so it still tests what it tested before.
+
+| AC | Test(s) | Implementation | Verdict | Note |
+|---|---|---|---|---|
+| AC-1 (no HEIC) | `ReceiptUploadTest::test_ac1_*`; `receipt-upload.test.tsx › AC-1`; `receipt-detail.test.tsx › AC-1`; `hooks.test.tsx` polling | `StoreReceiptRequest`, `UploadReceipt`, `ReceiptController@store`; `new.tsx`, `useReceipt` | ✅ | unchanged |
+| AC-2 (HEIC rejected) | `ReceiptUploadTest::test_ac2_*` (3); `limits.test.ts`; `receipt-upload.test.tsx › AC-2` | content-sniffed mimetypes + stored-set check | ✅ | unchanged |
+| AC-3 | `ReceiptUploadTest::test_ac3_*`; mobile AC-3 | `max:5120`; `receipts_file_size_check` | ✅ | unchanged |
+| AC-4 | `ReceiptUploadTest::test_ac4_*`; `PdfPageCounterTest`; mobile AC-4 | `SinglePagePdf` | ✅ | unchanged |
+| AC-5 | `ReceiptUploadTest::test_ac5_*`; mobile AC-5 | `bail|required|file` | ✅ | unchanged |
+| AC-6 | `ReceiptAccessTest::test_ac6_*`; `RouteContractTest`; `navigation.test.tsx › AC-6 (spec 002)` | `auth:sanctum, verified` group | ✅ | unchanged |
+| AC-7 | `ReceiptAccessTest::test_ac7_*` (2) | `verified` | ✅ | unchanged |
+| AC-8 (amended) | `ExtractReceiptTest::test_ac8_success_sets_to_review_with_one_line_per_item` (now with an unclear line as the reason for review), `test_ac58_*`; `ReceiptShowTest::test_ac8_*`; `receipt-detail.test.tsx › AC-8 and AC-9`, `› AC-58 …` | `ApplyExtraction` → `to_review`, then `ConfirmReceiptAutomatically` | ✅ | `to_review` only when R16 fails |
+| AC-9 | `ExtractReceiptTest::test_ac9_*` (unclear line added); normaliser `test_ac9_*` (4) | normaliser header rules | ✅ | |
+| AC-10 | normaliser `test_ac10_*` (3); `format.test.ts › AC-10` | `::pack` | ✅ | unchanged |
+| AC-11 | normaliser `test_ac11_*` (2) | `::multi` | ✅ | unchanged |
+| AC-12 | normaliser `test_ac12_*` | `::weighed` | ✅ | unchanged |
+| AC-13 | `QuantityEstimatorTest`; `LineQuantityResolverTest`; `ExtractReceiptTest::test_ac13_*` (2) | `QuantityEstimator`, `LineQuantityResolver`, `ApplyExtraction` | ✅ | Now reachable through AC-51/AC-54 (N7 superseded) |
+| AC-14 | `ExtractReceiptTest::test_ac14_*`, `test_ac53_products_not_visible_are_never_candidates` (second half) | resolver → `unknown` | ✅ | |
+| AC-15 | `ExtractReceiptTest::test_ac15_*`, `test_r13_*`; `ApplyExtractionTest::test_ac15_ac13_*` | `ApplyExtraction::rememberedLinks` (item drafts only) | ✅ | S1 closed (see AC-69). Still unreachable for real Users until P12 creates links |
+| AC-16 | normaliser `test_ac16_*` (6); schema and listing net-price tests | normaliser; generated `net_price` | ✅ | unchanged |
+| AC-17 | normaliser `test_ac17_*` (2) | normaliser | ✅ | unchanged |
+| AC-18 | normaliser `test_ac18_*` (3); `ReceiptShowTest::test_ac18_*`; `receipt-detail.test.tsx › AC-18` | normaliser; `withComputedTotal` (items only) | ✅ | |
+| AC-20 (status, message) | `ExtractReceiptTest::test_ac20_*`, `test_ac62_*`; `receipt-detail.test.tsx › AC-20` | `ApplyExtraction`; AC-62 guard | ✅ | |
+| AC-21 (failed, message) | `ExtractReceiptTest::test_ac21_*` (4); `FailExtractionTest`; Claude classifier/mapper/extractor `test_ac21_*`; `receipt-detail.test.tsx › AC-21` (2) | `ExtractReceipt`, `FailExtraction`, `ClaudeErrorClassifier` | ✅ | S3 still open |
+| AC-22 | normaliser `test_ac22_*`; `ExtractReceiptTest::test_ac69_*` (void line never linked) | normaliser `void_or_return` | ✅ | |
+| AC-25 (delete a line) | `ReceiptLineTest::test_ac25_*` (2); `receipt-detail.test.tsx › AC-25` (3), `› 409 on delete` | `DeleteReceiptLine` | ✅ | unchanged |
+| AC-26 (discard) | `ReceiptLineTest::test_ac26_*`; `receipt-detail.test.tsx › AC-26` | same | ✅ | unchanged |
+| AC-30 (amended) | `ReceiptConfirmTest` (unchanged, green: `test_ac30_*` (3), twice → 409, processing/failed → 409); `MarkReceiptConfirmedTest::test_ac60_*` (3); `receipt-detail.test.tsx › AC-30` | `ConfirmReceipt` → `ConfirmationLineChecker` + `MarkReceiptConfirmed` | ✅ | Refactor without behaviour change, except the `confirmed_at` precision (N12) |
+| AC-31 | `ReceiptConfirmTest::test_ac31_*`; `ConfirmReceiptAutomaticallyTest::test_ac58_*` (unrecognised, void); `receipt-detail.test.tsx › AC-31` | `ConfirmationLineChecker` | ✅ | The same rules apply to both paths |
+| AC-32 | `ReceiptConfirmTest::test_ac32_*`; `ConfirmReceiptAutomaticallyTest::test_ac58_*` (empty description, null price, zero quantity); `confirmErrors.test.ts`; `receipt-detail.test.tsx › AC-32` | `ConfirmationLineChecker` (moved unchanged) | ✅ | |
+| AC-33 (deletions kept) | `ReceiptLineTest::test_ac33_*` | each delete persists | ✅ | unchanged |
+| AC-35 | `ReceiptShowTest::test_ac35_*`; `QuantityText.test.tsx` (2); `format.test.ts`; `receipt-detail.test.tsx › AC-35` | `ReceiptLineResource`; `QuantityText` | ✅ | unchanged |
+| AC-36 | `ReceiptConfirmTest::test_ac36_*`; format, list and detail AC-36 | nullable date | ✅ | Automatic confirmation without a date is covered by `test_ac63_*` "this receipt has no date" → confirmed |
+| AC-42 | `ReceiptListTest::test_ac42_*` (2); `ReceiptListingTest::test_ac42_*` (3); `receipts-list.test.tsx › AC-42` | `scopeForListing` → `withComputedTotal` | ✅ | The scope extraction is covered by the listing tests |
+| AC-43 | `ReceiptListTest::test_ac43_*`; `receipts-list.test.tsx › AC-43` | `receipts/index.tsx` | ✅ | unchanged |
+| AC-44 (lines, labels, file) | `ReceiptShowTest::test_ac44_*`; `ReceiptFileTest::test_ac44_*` (2); `receipt-file.test.tsx › AC-44` (2); `download.test.ts`; `receipt-detail.test.tsx › AC-57 …` (Vedi file originale) | `ReceiptFileController`; `file.tsx` | ✅ | |
+| AC-48 (view, delete line, confirm, file) | `ReceiptAccessTest::test_ac48_*`; `ReceiptLineTest::test_ac48_*` (3); `ReceiptConfirmTest::test_ac48_*` | `ReceiptPolicy` `denyAsNotFound`; `authorize()` before every Action | ✅ | Controllers and policy unchanged |
+| AC-49 (owner only) | `ReceiptFileTest::test_ac49_*` (2) | `downloadFile` policy; private disk | ✅ | N1 still open |
+| AC-50 | `ReceiptConsentTest::test_ac50_*` (6); `ClaudeRequestBuilderTest::test_r14_*`, `test_ac50_*`; `ClaudeReceiptExtractorTest::test_r14_*`; `receipt-upload.test.tsx › AC-50` (2) | consent check; `ConsentNotice` | ✅ | The request builder has no catalogue input (R15.4) |
+| AC-51 | `ProductMatcherTest::test_ac51_*` (5: unique best match, abbreviation, closer name preferred, brand word, empty candidate list); `ProductMatcherCalibrationTest::test_ac51_coverage_*` (floor 0.96); `ExtractReceiptTest::test_ac51_item_line_is_linked_by_text_matching`; `ApplyExtractionTest::test_ac51_automatic_links_use_one_query_for_links_candidates_and_prices` | `ProductMatcher::match`; `ApplyExtraction::candidatesFor` (one `visibleTo` query per job) | ✅ | Out-of-sample false positives exist (S4) |
+| AC-52 | `ExtractReceiptTest::test_ac52_remembered_link_wins_over_text_matching`, `test_ac52_remembered_link_to_an_unavailable_product_falls_back_to_matching` | `$linked[...] ?? $automatic[...]`; links filtered by `visibleTo` | ✅ | Links are seeded directly, because nothing creates them in the MVP |
+| AC-53 | `ProductMatcherTest::test_ac53_*` (6: incompatible unit, compatible unit, no unit, no fallback on a unit mismatch, non-candidate never linked, best visible candidate); `ExtractReceiptTest::test_ac53_products_not_visible_are_never_candidates`, `test_ac53_unit_incompatible_best_match_stays_unlinked`; calibration `test_ac53_*` | `UnitMismatch` after threshold and lead; candidates = `visibleTo($user)` (D8) | ✅ | D8 verified: a non-visible product with the exact name is never scored |
+| AC-54 | `ExtractReceiptTest::test_ac54_automatically_linked_line_without_quantity_is_estimated` (Override as the effective price, kg and piece); `test_ac51_*` (Province price); `ApplyExtractionTest::test_n8_out_of_range_estimate_becomes_unknown` | one `withPricesFor` query; `LineQuantityResolver`; N8 guard | ✅ | |
+| AC-56 | `ExtractReceiptTest::test_ac56_automatic_links_are_not_remembered` (`receipt_description_links` count 0) | `ApplyExtraction` never writes links (verified: no `ReceiptDescriptionLink` write anywhere in `app/`) | ✅ | |
+| AC-57 | `ExtractReceiptTest::test_ac57_receipt_meeting_r16_is_confirmed_automatically` (whole row, `confirmed_at` equals `extracted_at`, listed as `confirmed`); `ConfirmReceiptAutomaticallyTest::test_ac57_*`; `hooks.test.tsx › AC-57 polling stops on confirmed and refreshes the list`; `receipt-detail.test.tsx › AC-57 …` | `ConfirmReceiptAutomatically` → `MarkReceiptConfirmed`; `useReceipt` `queryFn` invalidates `['receipts']` (exact) | ✅ | |
+| AC-58 | `ExtractReceiptTest::test_ac58_receipt_failing_r16_goes_to_review` (unrecognised, void, empty description, mismatch, no items), `test_ac58_possible_duplicate_goes_to_review`; `ConfirmReceiptAutomaticallyTest::test_ac58_*` (5, including null price and zero quantity, which extraction cannot produce); `hooks.test.tsx › AC-58 …`; `receipt-detail.test.tsx › AC-58 …` | R16 conditions 1 to 5 in order | ✅ | |
+| AC-60 | `ExtractReceiptTest::test_ac60_automatically_confirmed_receipt_is_read_only_and_listed` (delete a line and confirm → 409, listed, shown); `MarkReceiptConfirmedTest::test_ac60_manual_and_automatic_confirmation_write_the_same_row`, `test_ac60_writes_status_and_confirmed_at_in_one_update`, `test_ac60_a_receipt_not_in_to_review_is_refused_*` | `MarkReceiptConfirmed` is the only writer of `to_review → confirmed` (verified by grep) | ✅ | "Count it once" for specs 003 and 004 is structural (the single writer); those consumers do not exist yet |
+| AC-61 | `ExtractReceiptTest::test_ac61_extraction_finishing_twice_confirms_once` (`ApplyExtraction` again, then the job again: 0 provider calls, timestamps and line ids unchanged) | `lockForUpdate` + "still `processing`?" guard; confirm in the same transaction | ✅ | |
+| AC-62 | `ExtractReceiptTest::test_ac62_*` (zero lines, only unrecognised, only non-item); `ConfirmReceiptAutomaticallyTest::test_ac62_*` | `contains(kind === Item)` check | ✅ | |
+| AC-63 | `ExtractReceiptTest::test_ac63_possible_duplicate_is_not_confirmed_automatically` (10 cases: other `to_review` with the store in another case, `confirmed`, `failed`, different date, store or total, any of the three empty, another User), `test_ac63_duplicate_check_runs_under_the_per_user_lock` (query log order and user binding) | `Receipt::scopePossibleDuplicatesOf`; `pg_advisory_xact_lock(hashtextextended(…))` first | ✅ | The lock is proven by ordering, not by a two-connection race. The analysis below finds the design sound |
+| AC-64 | `ExtractReceiptTest::test_ac64_*` (±0.02 → review, ±0.01 → confirmed, null total, discount net); `TotalMismatchTest::test_ac64_*` | `TotalMismatch::exceeds` (BcMath); `withComputedTotal` | ✅ | |
+| AC-68 | `ExtractReceiptTest::test_ac68_receipt_already_to_review_is_never_confirmed_automatically` (job and `ApplyExtraction`: row byte-identical, provider not called) | auto-confirm only inside `ApplyExtraction` after the `processing` guard; no backfill or command | ✅ | |
+| AC-69 | `ExtractReceiptTest::test_ac69_unrecognised_and_void_lines_are_never_linked` (S1 regression: void `STORNO COCA COLA`, an invalid-price item and an unclear line, matching both a Remembered link and a catalogue name → `to_review`, all unlinked, `unknown`, provider called once) | `ApplyExtraction::isLinkable()` (kind Item, not void, non-empty description), used for keys, candidates and the final link | ✅ | **S1 closed** |
+| AC-70 | `ProductMatcherTest::test_ac70_*` (8: below threshold, inclusive and configurable threshold, insufficient lead, tie, no fallback, configurable lead, no tokens, unrelated); `ProductMatcherCalibrationTest::test_ac70_no_wrong_links_on_the_fixture_set`; `test_container_builds_the_matcher_from_config` | threshold, then lead, in `ProductMatcher::match`; config `receipts.matching` (0.55 / 0.1) | ✅ | The behaviour is proven. The "zero wrong links" claim is in-sample only (S4). The lead boundary is a float comparison (N11) |
+| AC-71 | `ProductMatcherTest::test_ac71_*` (3: repeated calls and fresh instances, shuffled candidate order, 4-decimal rounding) | pure class; rounded scores; ties broken by id | ✅ | |
+
+**Rules (MVP)**
+| Rule | Verdict | Note |
+|---|---|---|
+| R1 to R5, R7, R8, R12, R14 | ✅ | As in Review 1. R1 now has the N8 guard (out-of-range estimate → `unknown`, tested). R14/R15.4: the builder has no catalogue input, and nothing besides the file is sent |
+| R6 (computed total; mismatch as R16 condition 4) | ✅ | `withComputedTotal` is shared by the listing and auto-confirmation. `TotalMismatch` uses > 0.01 |
+| R11 (possible duplicate as R16 condition 5) | ✅ | `possibleDuplicatesOf`: all three present, not `failed`, same User, other id, store ignoring case (D10) |
+| R13 | ✅ | Remembered links only on item drafts, filtered by `visibleTo` (S1 closed) |
+| R15 | ✅ | Steps 1 to 5 verified in the code: Remembered link first, visible candidates only, threshold → lead → unit, deterministic, backend only, never remembered. Config values need a deploy (env + `config:cache`) |
+| R16 | ✅ | Conditions 1 to 5 in `ConfirmReceiptAutomatically`. Unlinked `unknown` items pass (`test_r16_unlinked_items_do_not_block_automatic_confirmation`, `ConfirmReceiptAutomaticallyTest::test_r16_*`). At most once (AC-61). Not for Receipts already in `to_review` (AC-68) |
+
+**NFRs:** Data integrity: at most once and never on a possible duplicate (✅, see the analysis below). Automatic links never on Unrecognised lines (✅, AC-69). Security: no catalogue data leaves the backend (✅). The accepted risk (Q17) is real and larger than the in-sample calibration suggests (S4). Performance: matching is one candidate query per job, plus O(lines × products × tokens) work in PHP over 37 products, which is negligible.
+
+### Deferred to `later` (not marked ❌)
+- Entirely later: AC-19, AC-23, AC-24, AC-27, AC-28, AC-29, AC-34, AC-37, AC-38, AC-39, AC-40, AC-45, AC-46, AC-47, AC-59, AC-65, AC-66, AC-67; R9, R10.
+- Later parts of split ACs: HEIC in AC-1, AC-2 and R8 (P11); AC-20 add by hand and delete; AC-21 retry and delete; AC-25 edits and add a line; AC-26 convert; AC-33 all edits; AC-44 "Reopen" and "no longer available"; AC-48 edit, reopen, retry and delete; AC-49 not served after deletion; R6 mismatch warning (AC-19); R11 duplicate warning (AC-23); R16 opt-out (AC-67).
+- AC-37 (price part), AC-39 and AC-40 wait for spec 001 phase 2. The accuracy NFR and the 30 s p95 belong to P6. AC-41 and AC-55 are removed.
+- Later code the plan allows in the MVP is unchanged: the edit screens behind `REVIEW_EDITS_ENABLED = false`, the resolver branches, and the HEIC states. `TotalMismatch` and `possibleDuplicatesOf` are built now and reused by P4, as planned.
+
+### Concurrency of Automatic confirmation and the per-User advisory lock
+- **Order in one transaction:** `lockForUpdate` on the Receipt, then the `processing` guard, line inserts, the header + `to_review` UPDATE, then `pg_advisory_xact_lock(hashtextextended('receipts.auto-confirm.'||user_id, 0))`, then the line and total checks, the duplicate query, and `MarkReceiptConfirmed`. Commit releases both locks.
+- **Two uploads of the same receipt in parallel (same User):** T1 and T2 each hold their own row lock. The second one to reach the advisory lock waits. Under READ COMMITTED, its duplicate query (a new statement snapshot taken after the lock is granted) sees T1's committed header. The result is a duplicate, so it goes to `to_review`. The race is closed. If T1 rolls back, T2 sees no duplicate and may confirm, which is correct.
+- **Deadlocks:** none found. The lock holder never waits on another transaction's row lock (the duplicate SELECT takes no row locks, and `MarkReceiptConfirmed` updates its own already-locked row). Account deletion waits on the row lock, not on the advisory lock. A hash collision between two users only serialises them.
+- **At most once:** a re-delivered job finds the Receipt no longer `processing` and exits before calling the provider (tested).
+- **Limitation of the test:** `test_ac63_duplicate_check_runs_under_the_per_user_lock` proves the ordering and the per-User binding through the query log. It does not run a real two-connection race. This is acceptable for the MVP.
+
+### The implementer's two divergences
+1. **`MarkReceiptConfirmed` writes `confirmed_at` through the query builder, with microseconds** (`$at->format('Y-m-d H:i:s.uP')`), because the model's date format would drop them. Effects:
+   - **Automatic confirmations:** `$at` is `now()->startOfSecond()`, so `confirmed_at = extracted_at` exactly (`extracted_at` goes through the model at second precision). `test_ac57_*` and `test_ac60_*` assert the equality.
+   - **Manual confirmations now store microseconds.** Before `465e445`, `ConfirmReceipt` used `forceFill()->save()`, which stored whole seconds. `confirmed_at` is now the only receipt timestamp that has a fractional part (`created_at` and `extracted_at` are whole seconds). The P14 backfill (`confirmed_at = extracted_at`) is not at risk from this, because a manual confirmation is always seconds after extraction, and old rows are whole seconds anyway. But `MarkReceiptConfirmedTest::test_ac60_manual_and_automatic_confirmation_write_the_same_row` freezes time at `10:30:00.000000`, which hides the difference (N12).
+   - **New finding (S5):** the two write paths now differ in time-zone handling. The query builder writes an explicit `+00:00` offset. The model writes a naive `Y-m-d H:i:s`, which PostgreSQL interprets in the session `TimeZone`. `config/database.php` sets no `timezone` for `pgsql`. Today both the app and the server use UTC, so the values are equal. On a server whose default zone is not UTC, every automatic Receipt would get `confirmed_at ≠ extracted_at` (off by the offset), so the P14 backfill would silently classify them as `owner`. No test can catch this, because the test DB uses UTC.
+2. **`ApplyExtraction` uses `now()->startOfSecond()`** for `$now`. This is needed so that the model-written `extracted_at` and the builder-written `confirmed_at` hold the same instant. It is correct, but it couples the P14 backfill to two different write paths. A shared write path (both through the model, or both through the builder) would remove the coupling. I accept it for the MVP, with S5.
+
+### Calibration and overfitting
+- The fixture (`tests/Fixtures/Receipts/matching/`: 37 products, 53 descriptions) was written by the implementer and used both to choose the threshold and to measure it. Two expected rows (`AGLIO`, `PATATE GIAL`) were added during tuning. There is no held-out set. "0 wrong links / 32 of 33" is an in-sample number. The catalogue snapshot covers fresh produce only (the dev DB also has 37 products), and every expected-`null` row outside produce (dairy, coffee, oil) is trivially unlinked, because no such product exists.
+- **Out-of-sample probe (this review, default config 0.55 / 0.1, same catalogue):** `SUCCO ANANAS` → Ananas, `ANANAS SCIROPPATO` → Ananas, `TORTA CAROTE` → Carote, `SUCCO CAROTE` → Carote, `CETRIOLI SOTTACETO` → Cetrioli, `CLEMENTINE SUCCO` → Clementine, all at 0.6250. These are wrong links. The cause is structural: any single-word product name plus one unexplained word scores 0.75 × ½ + 0.25 × 1 = 0.625. That is above the threshold, and with no competing product the lead is large. The fixture's positive rows `BANANE CHIQUITA` and `CAROTE BIO` have exactly this shape, so they pulled the threshold below 0.625. Other probes stayed correctly unlinked: `ACETO DI MELE`, `SUCCO PESCHE`, `PASSATA POMODORO`, `PATATINE`, `GELATO LIMONE` and `SPINACI SURGELATI`.
+- With Automatic confirmation and no reopening in the MVP (Q17), such a Receipt is confirmed with a wrong link and a wrong estimated quantity (for example juice "estimated" in kg of pineapple). This will feed spec 003 and spec 004 and cannot be corrected. See S4.
+
+### Cross-cutting checks
+- **Authorization:** no controller, policy or route changed. Every receipt action still calls `authorize()` before its Action, and non-owners get 404. Matching candidates and Remembered links are scoped to the User (`visibleTo($user)`, `user_id`).
+- **API contract:** no Resource or `types.ts` change. The `confirmed` status and `catalog_product` already existed. No drift.
+- **Mobile secrets:** unchanged. The token is in expo-secure-store, there is no AI key in `mobile/`, and screens do not call `fetch`. The new code is only the `queryFn` wrapper in `useReceipt`.
+- **Mass assignment:** `ReceiptLine::create` with server-built arrays. `forceFill` only on server values. Nothing comes from the request.
+- **N+1:** `ApplyExtraction` makes one query each for links, candidates and prices (asserted). `ConfirmReceiptAutomatically` reads the lines once, plus one computed-total and one duplicate query.
+- **DB constraints and indexes:** no schema change. The duplicate lookup filters on `receipts_user_id_index` (plan §12.2). `whereDate` on a `date` column adds a needless `::date` cast. That is harmless at this volume.
+- **Input validation:** there is no new input. Matching runs on normalised model output, and the N8 guard keeps estimates inside the column range.
+- **Empty and error states:** unchanged. A processing → confirmed transition shows the existing confirmed view (tested).
+- **Scope:** nothing outside the spec. No labels, reasons, opt-out, re-match command or `link_source`/`confirmation_source` columns were added, as plan §12.1 requires.
+
+### Findings (by severity)
+**Blocking:** none.
+
+**Should fix**
+- **S1 (closed).** Remembered links on unrecognised lines. Fixed by `ApplyExtraction::isLinkable()` and proven by `test_ac69_unrecognised_and_void_lines_are_never_linked`.
+- **S2 (release gate, still open).** No live `receipts:extract-smoke` run (JPG and PDF) is recorded in plan §4b. This must happen before any real User uploads. Add the real descriptions to the calibration fixture.
+- **S3 (release gate, still open).** `AppServiceProvider` builds the Anthropic client with `timeout` 60 s and the SDK's default retries (no `maxRetries`), while the job `$timeout` is 80 s. This must be fixed before production.
+- **S4 (new, release gate with S2). The calibration is in-sample, and simple out-of-sample descriptions are linked wrongly.** See "Calibration and overfitting". Before real Users: add negative rows for processed goods named after produce (juice, cake, pickles, canned or frozen goods) and a held-out set that is not used for tuning, then re-tune. One option is a threshold above 0.625, which costs `BANANE CHIQUITA` and `CAROTE BIO` (plan: 0.65 → 29/33). Another is a small "processed" stop-list that blocks the link (`succo`, `torta`, `sciroppato`, `sottaceto`, `surgelati`, …). Whatever is chosen, `MIN_COVERAGE` must not keep a threshold that only works in-sample. This does not break an AC (AC-70 behaviour is as specified), but the accepted risk of Q17 was weighed against a "zero wrong links" claim that does not hold out of sample.
+- **S5 (new, low; before P14 and before production).** The P14 backfill rule `confirmed_at = extracted_at` depends on the PostgreSQL session time zone being the app's (UTC), because `extracted_at` is written naive through the model and `confirmed_at` is written with an offset through the builder. Set `'timezone' => 'UTC'` on the `pgsql` connection (or write both columns through the same path), and keep the equality assertion.
+
+**Nits**
+- N1 open (`config('receipts.disk', 'local')` tautology; `local` disk `'serve' => true`).
+- N2 open (downloaded receipt files stay in `Paths.cache`).
+- N3 open (edit screens reachable by deep link until P13).
+- N4 partly closed: the spec front matter now says `updated: 2026-12-15`. The stale plan parts of §0, §0a, §6 and §10 and task V's "stays `planned`" are unchanged.
+- N5 open (Ghostscript stderr noise in the suite output, still visible in this run).
+- N6 open (`DescriptionKeyTest` not written).
+- N7 superseded: automatic matching now links and estimates lines in the MVP.
+- N8 closed: out-of-range estimate → `unknown`, tested by `ApplyExtractionTest::test_n8_out_of_range_estimate_becomes_unknown`.
+- N9 informational: the suite now takes 351 s.
+- N10 open (`GET /receipts` has no pagination).
+- N11 (new). `ProductMatcher` compares `$bestScore - $secondScore < $minLead` in floating point on 4-decimal scores, so a lead of exactly `min_lead` can fall either way (for example 0.7 − 0.6 < 0.1 in IEEE 754). The result is deterministic, so AC-71 holds. Compare on integers (×10 000) or round the difference. There is no test at the exact lead boundary.
+- N12 (new). Manual `confirmed_at` now has microseconds while every other receipt timestamp is whole seconds (divergence 1). `test_ac60_manual_and_automatic_confirmation_write_the_same_row` freezes time with zero microseconds, so it cannot see this. Either write the manual path at second precision too, or document the difference for P14.
+
+### Verdict
+**Ready.** Every MVP AC, old and new, is covered by tests that assert the behaviour, and all seven gates pass on `465e445`. S1 is closed. S2 and S3 remain release gates, not MVP blockers. The new S4 (calibration overfitting) is a release gate to clear together with S2, before any real User's receipt is confirmed automatically. S5 must be fixed before P14 and production.
+
+**mvp verified** (2026-12-15, Review 3). The spec status stays `in-progress` (later phase pending).
+
+
 ## Review 2 (2026-12-15), phase `mvp`
 
 Scope: the same as Review 1. The MVP ACs from spec §10, as amended by the changelog of 2026-12-14 (HEIC later; review edits later except deleting a line) and 2026-12-15 (no `ReceiptConfirmed` event). Split ACs are judged on their MVP part only. Tasks A1 to A8 and M1 to M7. Branch `feat/002-grocery-receipt-extraction` at `d90a015`, working tree clean.

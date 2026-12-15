@@ -160,6 +160,26 @@ class ProductMatcherTest extends TestCase
         $this->assertLessThan(0.6, $outcome->bestScore);
     }
 
+    /**
+     * S4: a one-word product plus one unrelated receipt word scores 0.625 (0.75 x 1/2 + 0.25) and was linked.
+     * A processed good (juice, jam, cake) is not the fresh product.
+     */
+    public function test_ac70_processed_good_on_a_one_word_product_is_not_linked(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+
+        foreach (['SUCCO ANANAS', 'ANANAS SCIROPPATO'] as $description) {
+            $alone = $matcher->match($description, null, [$this->candidate(2, 'Ananas')]);
+            $this->assertNull($alone->catalogProductId, $description.' against Ananas alone (score '.$alone->bestScore.')');
+
+            $list = $matcher->match($description, null, $this->fruitCandidates());
+            $this->assertNull($list->catalogProductId, $description.' against the candidate list (score '.$list->bestScore.')');
+        }
+
+        $this->assertNull($matcher->match('SUCCO CAROTE', null, [$this->candidate(31, 'Carote')])->catalogProductId);
+        $this->assertNull($matcher->match('CLEMENTINE SUCCO', null, [$this->candidate(5, 'Clementine')])->catalogProductId);
+    }
+
     public function test_ac70_threshold_is_inclusive_and_configurable(): void
     {
         $linked = $this->matcher(0.625)->match('BANANE CHIQUITA', null, $this->fruitCandidates());

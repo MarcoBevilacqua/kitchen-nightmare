@@ -18,9 +18,15 @@ use Tests\TestCase;
 class ProductMatcherCalibrationTest extends TestCase
 {
     /**
-     * Coverage floor (links found / expected links). Measured 32/33 = 0.97 at 0.55 / 0.1 (plan 12.3, D9).
+     * Coverage floor (links found / expected links). Measured 32/33 = 0.97 at 0.55 / 0.1, unchanged by the guard (plan 12.3, D9, D12).
      */
     private const MIN_COVERAGE = 0.96;
+
+    /**
+     * Measured on holdout.php with the processing-word guard: 23/24 = 0.96 (plan D12). Never tune the matcher by reading
+     * holdout.php.
+     */
+    private const HOLDOUT_MIN_COVERAGE = 0.95;
 
     /**
      * @return list<MatchCandidate>
@@ -45,9 +51,18 @@ class ProductMatcherCalibrationTest extends TestCase
     }
 
     /**
+     * @return list<array{description: string, unit: string|null, expected: string|null}>
+     */
+    private function holdout(): array
+    {
+        return require base_path('tests/Fixtures/Receipts/matching/holdout.php');
+    }
+
+    /**
+     * @param  list<array{description: string, unit: string|null, expected: string|null}>|null  $rows  Defaults to descriptions.php.
      * @return array{wrong: list<string>, found: int, expected: int, missed: list<string>}
      */
-    private function runFixtures(): array
+    private function runFixtures(?array $rows = null): array
     {
         $matcher = $this->app->make(ProductMatcher::class);
         $candidates = $this->catalog();
@@ -61,7 +76,7 @@ class ProductMatcherCalibrationTest extends TestCase
         $found = 0;
         $expected = 0;
 
-        foreach ($this->descriptions() as $row) {
+        foreach ($rows ?? $this->descriptions() as $row) {
             $unit = $row['unit'] === null ? null : CatalogUnit::from($row['unit']);
             $outcome = $matcher->match($row['description'], $unit, $candidates);
             $linkedName = $outcome->catalogProductId === null ? null : $nameById[$outcome->catalogProductId];
@@ -105,6 +120,25 @@ class ProductMatcherCalibrationTest extends TestCase
         }
     }
 
+    public function test_holdout_set_is_large_enough_and_disjoint_from_the_tuning_set(): void
+    {
+        $rows = $this->holdout();
+        $links = array_filter($rows, fn (array $row): bool => $row['expected'] !== null);
+        $nulls = array_filter($rows, fn (array $row): bool => $row['expected'] === null);
+        $names = array_map(fn (MatchCandidate $c): string => $c->name, $this->catalog());
+        $tuning = array_map(fn (array $row): string => $row['description'], $this->descriptions());
+
+        $this->assertGreaterThanOrEqual(40, count($rows));
+        $this->assertGreaterThanOrEqual(15, count($links));
+        $this->assertGreaterThanOrEqual(20, count($nulls));
+        foreach ($links as $row) {
+            $this->assertContains($row['expected'], $names, $row['description']);
+        }
+        foreach ($rows as $row) {
+            $this->assertNotContains($row['description'], $tuning, 'Holdout row also in descriptions.php: '.$row['description']);
+        }
+    }
+
     public function test_ac70_no_wrong_links_on_the_fixture_set(): void
     {
         $result = $this->runFixtures();
@@ -130,6 +164,34 @@ class ProductMatcherCalibrationTest extends TestCase
             self::MIN_COVERAGE,
             $coverage,
             sprintf("Coverage %d/%d = %.2f. Missed:\n%s", $result['found'], $result['expected'], $coverage, implode("\n", $result['missed'])),
+        );
+    }
+
+    public function test_ac70_no_wrong_links_on_the_holdout_set(): void
+    {
+        $result = $this->runFixtures($this->holdout());
+
+        $this->assertSame(
+            [],
+            $result['wrong'],
+            sprintf(
+                "Wrong links on the held-out set with the configured threshold/lead. Coverage %d/%d.\n%s",
+                $result['found'],
+                $result['expected'],
+                implode("\n", $result['wrong']),
+            ),
+        );
+    }
+
+    public function test_ac51_holdout_coverage_stays_above_the_floor(): void
+    {
+        $result = $this->runFixtures($this->holdout());
+        $coverage = $result['expected'] === 0 ? 0.0 : $result['found'] / $result['expected'];
+
+        $this->assertGreaterThanOrEqual(
+            self::HOLDOUT_MIN_COVERAGE,
+            $coverage,
+            sprintf("Holdout coverage %d/%d = %.2f. Missed:\n%s", $result['found'], $result['expected'], $coverage, implode("\n", $result['missed'])),
         );
     }
 

@@ -18,13 +18,12 @@ use Tests\TestCase;
 class ProductMatcherCalibrationTest extends TestCase
 {
     /**
-     * Coverage floor (links found / expected links). Measured 32/33 = 0.97 at 0.55 / 0.1, unchanged by the guard (plan 12.3, D9, D12).
+     * Coverage floor (links found / expected links) under the fail-safe rules (Review 4 S4, plan D13). Measured 37/37.
      */
-    private const MIN_COVERAGE = 0.96;
+    private const MIN_COVERAGE = 0.97;
 
     /**
-     * Measured on holdout.php with the processing-word guard: 23/24 = 0.96 (plan D12). Never tune the matcher by reading
-     * holdout.php.
+     * Same for holdout.php, a regression set (Review 4). Measured 22/23 (SPINACI BIO scores 0.4375 against a long name).
      */
     private const HOLDOUT_MIN_COVERAGE = 0.95;
 
@@ -228,13 +227,13 @@ class ProductMatcherCalibrationTest extends TestCase
 
         config(['receipts.matching.threshold' => 1.0, 'receipts.matching.min_lead' => 0.0]);
         $this->app->forgetInstance(ProductMatcher::class);
-        $strict = $this->app->make(ProductMatcher::class)->match('BANANE CHIQUITA', null, $candidates);
+        $strict = $this->app->make(ProductMatcher::class)->match('MELE GOLD', null, $candidates);
 
         config(['receipts.matching.threshold' => 0.6, 'receipts.matching.min_lead' => 0.0]);
         $this->app->forgetInstance(ProductMatcher::class);
-        $loose = $this->app->make(ProductMatcher::class)->match('BANANE CHIQUITA', null, $candidates);
+        $loose = $this->app->make(ProductMatcher::class)->match('MELE GOLD', null, $candidates);
 
         $this->assertNull($strict->catalogProductId);
-        $this->assertSame(1, $loose->catalogProductId);
+        $this->assertSame(7, $loose->catalogProductId);
     }
 }

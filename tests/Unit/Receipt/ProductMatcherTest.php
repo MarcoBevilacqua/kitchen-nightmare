@@ -22,6 +22,12 @@ use PHPUnit\Framework\TestCase;
  * - `MatchOutcome` (readonly): `?int $catalogProductId`, `MatchReason $reason`, `float $bestScore`, `float $secondScore`.
  * - `MatchReason`: `Linked`, `NoTokens`, `BelowThreshold`, `NoLead`, `UnitMismatch`.
  * The candidates are only the products visible to the User (D8): the matcher has no visibility flag.
+ *
+ * Fail-safe rules (Review 4 S4, user decision), replacing the processing-word guard: every description token must be
+ * explained by a token of the product name (exact, prefix of 4+ letters, near-spelling) or by a harmless label; the first
+ * word of the product name must be explained by a description token; a 3-letter token only counts when it equals a word;
+ * near-spelling must not bridge different products. The tests assert `null` for the new refusals and not a
+ * `MatchReason` case, because the implementer names the new reason.
  */
 class ProductMatcherTest extends TestCase
 {
@@ -78,12 +84,12 @@ class ProductMatcherTest extends TestCase
         $this->assertSame(7, $outcome->catalogProductId);
     }
 
-    public function test_ac51_brand_word_lowers_the_score_but_can_still_link(): void
+    public function test_ac51_brand_word_is_not_harmless_and_blocks_the_link(): void
     {
-        $outcome = $this->matcher()->match('BANANE CHIQUITA', null, $this->fruitCandidates());
+        $outcome = $this->matcher(0.55, 0.1)->match('BANANE CHIQUITA', null, $this->fruitCandidates());
 
-        $this->assertSame(1, $outcome->catalogProductId);
-        $this->assertEqualsWithDelta(0.625, $outcome->bestScore, 0.0001);
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertNotSame(MatchReason::Linked, $outcome->reason);
     }
 
     public function test_ac51_empty_candidate_list_links_nothing(): void
@@ -146,7 +152,7 @@ class ProductMatcherTest extends TestCase
     {
         $candidates = [$this->candidate(7, 'Mele Golden Delicious'), $this->candidate(1, 'Banane')];
 
-        $outcome = $this->matcher()->match('MELE GOLDEN DELICIOUS ROSSE', null, $candidates);
+        $outcome = $this->matcher()->match('MELE DELICIOUS', null, $candidates);
 
         $this->assertSame(7, $outcome->catalogProductId);
     }
@@ -180,12 +186,214 @@ class ProductMatcherTest extends TestCase
         $this->assertNull($matcher->match('CLEMENTINE SUCCO', null, [$this->candidate(5, 'Clementine')])->catalogProductId);
     }
 
+    /**
+     * @return list<MatchCandidate>
+     */
+    private function failSafeCandidates(): array
+    {
+        return [
+            $this->candidate(1, 'Banane'),
+            $this->candidate(2, 'Ananas'),
+            $this->candidate(9, 'Pesche Pasta Gialla'),
+            $this->candidate(10, 'Pesche Percoche'),
+            $this->candidate(11, 'Uva Baresana'),
+            $this->candidate(12, 'Uva Italia O Moscato'),
+            $this->candidate(16, 'Insalata Lattuga Romana'),
+            $this->candidate(20, 'Spinaci A Foglia Liscia O Riccia'),
+            $this->candidate(23, 'Cetrioli'),
+            $this->candidate(25, 'Pomodori Da Insalata Ciliegini Rossi A Grappolo'),
+            $this->candidate(26, 'Pomodori Da Insalata Datterini'),
+            $this->candidate(27, 'Pomodori Da Sugo Tipo San Marzano'),
+            $this->candidate(30, 'Fagiolini Metis (filiformi, Cornetti)'),
+            $this->candidate(31, 'Carote'),
+            $this->candidate(32, 'Agli Bianchi Secchi'),
+            $this->candidate(35, 'Cipolle Rosse'),
+            $this->candidate(36, 'Finocchi Tondi'),
+            $this->candidate(37, 'Patate Comuni Lunghe'),
+        ];
+    }
+
+    /**
+     * Rule 1: a description token that neither the product name nor the harmless list explains blocks the link,
+     * whether it is a brand, a preserve, a cut or a word the matcher has never seen.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function unexplainedWords(): array
+    {
+        return [
+            'brand' => ['BANANE CHIQUITA'],
+            'candied' => ['ANANAS CANDITO'],
+            'sweet and sour' => ['CETRIOLI AGRODOLCE'],
+            'sweet and sour, with a stop word' => ['CIPOLLE ROSSE IN AGRODOLCE'],
+            'canned' => ['POMODORI CILIEGINI LATTINA'],
+            'grated' => ['CAROTE GRATTUGIATE'],
+            'a word nobody listed' => ['CAROTE ZZXQ'],
+            'juice, still blocked' => ['SUCCO ANANAS'],
+        ];
+    }
+
+    #[DataProvider('unexplainedWords')]
+    public function test_ac70_unexplained_word_blocks_the_link(string $description): void
+    {
+        $outcome = $this->matcher(0.55, 0.1)->match($description, null, $this->failSafeCandidates());
+
+        $this->assertNull($outcome->catalogProductId, $description.' (score '.$outcome->bestScore.')');
+        $this->assertNotSame(MatchReason::Linked, $outcome->reason);
+    }
+
+    public function test_ac70_unexplained_word_blocks_the_link_even_against_a_single_candidate(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+
+        $this->assertNull($matcher->match('CAROTE GRATTUGIATE', null, [$this->candidate(31, 'Carote')])->catalogProductId);
+        $this->assertSame(31, $matcher->match('CAROTE', null, [$this->candidate(31, 'Carote')])->catalogProductId);
+    }
+
+    /**
+     * Rule 1: the harmless labels. Assumed list (from the task): organic, quality, origin and packaging words. The
+     * implementer may add more, never fewer.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function harmlessWords(): array
+    {
+        $words = [
+            'bio', 'biologico', 'igp', 'dop', 'stg', 'extra', 'fresco', 'fresca', 'freschi', 'fresche',
+            'italia', 'italiano', 'italiane', 'nostrano', 'nostrane', 'sicilia', 'puglia', 'calabria',
+            'sfuso', 'sfuse', 'cat', 'categoria', 'vaschetta', 'retina', 'busta',
+        ];
+
+        return array_combine($words, array_map(fn (string $word): array => [$word], $words));
+    }
+
+    #[DataProvider('harmlessWords')]
+    public function test_ac70_harmless_words_do_not_block(string $word): void
+    {
+        $outcome = $this->matcher(0.55, 0.1)->match('CAROTE '.strtoupper($word), null, $this->failSafeCandidates());
+
+        $this->assertSame(31, $outcome->catalogProductId, $word.' (score '.$outcome->bestScore.', '.$outcome->reason->name.')');
+        $this->assertSame(MatchReason::Linked, $outcome->reason);
+    }
+
+    public function test_ac70_a_harmless_word_does_not_help_a_product_that_does_not_carry_the_other_words(): void
+    {
+        $outcome = $this->matcher(0.55, 0.1)->match('UVA ITALIA', null, $this->failSafeCandidates());
+
+        $this->assertSame(12, $outcome->catalogProductId);
+        $this->assertGreaterThanOrEqual(0.1, $outcome->bestScore - $outcome->secondScore);
+    }
+
+    public function test_ac70_harmless_words_alone_never_link(): void
+    {
+        foreach (['BIO', 'BIO ITALIA', 'EXTRA FRESCO'] as $description) {
+            $this->assertNull($this->matcher(0.55, 0.1)->match($description, null, $this->failSafeCandidates())->catalogProductId, $description);
+        }
+    }
+
+    public function test_ac70_first_word_of_the_product_must_match(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+        $candidates = $this->failSafeCandidates();
+
+        foreach (['PASTA', 'PASTA GIALLA', 'PESCHE PASTA BIANCA', 'GIALLA'] as $description) {
+            $this->assertNull($matcher->match($description, null, $candidates)->catalogProductId, $description);
+        }
+        $this->assertNull($matcher->match('LATTUGA ROMANA', null, $candidates)->catalogProductId, 'first word Insalata is missing');
+
+        $this->assertSame(9, $matcher->match('PESCHE PASTA GIALLA', null, $candidates)->catalogProductId);
+        $this->assertSame(16, $matcher->match('INSALATA ROMANA', null, $candidates)->catalogProductId);
+        $this->assertSame(16, $matcher->match('INSAL ROMANA', null, $candidates)->catalogProductId);
+    }
+
+    public function test_ac70_three_letter_prefix_does_not_count(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+        $candidates = $this->failSafeCandidates();
+
+        foreach (['PES PERCOCHE', 'PES PASTA GIALLA', 'SPI FOGLIA', 'POM SAN MARZ', 'POM SAN MAR', 'PAT COMUNI', 'PAT COM LUNGHE'] as $description) {
+            $outcome = $matcher->match($description, null, $candidates);
+            $this->assertNull($outcome->catalogProductId, $description.' (score '.$outcome->bestScore.')');
+        }
+
+        $this->assertSame(10, $matcher->match('PESC PERCOCHE', null, $candidates)->catalogProductId);
+        $this->assertSame(9, $matcher->match('PESC PASTA GIAL', null, $candidates)->catalogProductId);
+        $this->assertSame(37, $matcher->match('PATAT COMUNI', null, $candidates)->catalogProductId);
+        $this->assertSame(20, $matcher->match('SPIN FOGLIA', null, $candidates)->catalogProductId);
+        $this->assertSame(27, $matcher->match('POMOD SAN MARZ', null, $candidates)->catalogProductId);
+    }
+
+    public function test_ac70_three_letter_token_counts_when_it_is_equal_to_a_word(): void
+    {
+        $outcome = $this->matcher(0.55, 0.1)->match('UVA BARESANA', null, $this->failSafeCandidates());
+
+        $this->assertSame(11, $outcome->catalogProductId);
+    }
+
+    /**
+     * Rule 4. FAGIOLI is a prefix of Fagiolini and a near spelling of it, FINOCCHIONA (a salami) and FINOCCHIETTO (an
+     * herb) are near spellings of Finocchi, PERINI of Datterini, CIPOLLOTTO of Cipolle: all different products.
+     * Suggested mechanism, not asserted: near-spelling and prefixes accept a difference of one letter at most
+     * (banana/banane, cavolfiore/cavolfiori, aglio/agli, finocchio/finocchi), never two or more.
+     */
+    public function test_ac70_near_spelling_does_not_bridge_different_products(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+        $candidates = $this->failSafeCandidates();
+
+        foreach (['FAGIOLI', 'FINOCCHIONA', 'FINOCCHIETTO', 'POMODORI PERINI', 'CIPOLLOTTO ROSSO'] as $description) {
+            $outcome = $matcher->match($description, null, $candidates);
+            $this->assertNull($outcome->catalogProductId, $description.' (score '.$outcome->bestScore.')');
+        }
+    }
+
+    public function test_ac70_near_spelling_still_accepts_singular_and_plural(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+        $candidates = [
+            ...$this->failSafeCandidates(),
+            $this->candidate(14, 'Cavolfiori Bianchi'),
+            $this->candidate(34, 'Cipolle Bianche'),
+        ];
+
+        $this->assertSame(1, $matcher->match('BANANA', null, $candidates)->catalogProductId);
+        $this->assertSame(14, $matcher->match('CAVOLFIORE', null, $candidates)->catalogProductId);
+        $this->assertSame(32, $matcher->match('AGLIO', null, $candidates)->catalogProductId);
+        $this->assertSame(36, $matcher->match('FINOCCHIO', null, $candidates)->catalogProductId);
+        $this->assertSame(35, $matcher->match('CIPOLLA ROSSA', null, $candidates)->catalogProductId);
+        $this->assertSame(30, $matcher->match('FAGIOLINI', null, $candidates)->catalogProductId);
+    }
+
+    /**
+     * N14. The best candidate is refused (its first word is not in the description), and the second best would link
+     * on its own (threshold and lead met). The matcher must not try it.
+     */
+    public function test_ac70_rejected_best_candidate_never_falls_back_to_a_qualifying_second_best(): void
+    {
+        $matcher = $this->matcher(0.55, 0.05);
+        $refused = $this->candidate(9, 'Pesche Pasta Gialla');
+        $second = $this->candidate(50, 'Pasta Gialla Integrale Italiana Grande');
+
+        $secondAlone = $matcher->match('PASTA GIALLA', null, [$second]);
+        $this->assertSame(50, $secondAlone->catalogProductId, 'precondition: the second best links on its own');
+
+        $both = $matcher->match('PASTA GIALLA', null, [$refused, $second]);
+
+        $this->assertGreaterThan($both->secondScore, $both->bestScore, 'precondition: the refused candidate scores best');
+        $this->assertGreaterThanOrEqual(0.05, $both->bestScore - $both->secondScore, 'precondition: lead met');
+        $this->assertGreaterThanOrEqual(0.55, $both->secondScore, 'precondition: second best above the threshold');
+        $this->assertNull($both->catalogProductId);
+        $this->assertNotSame(MatchReason::Linked, $both->reason);
+    }
+
     public function test_ac70_threshold_is_inclusive_and_configurable(): void
     {
-        $linked = $this->matcher(0.625)->match('BANANE CHIQUITA', null, $this->fruitCandidates());
-        $unlinked = $this->matcher(0.63)->match('BANANE CHIQUITA', null, $this->fruitCandidates());
+        $score = $this->matcher(0.01)->match('MELE GOLD', null, $this->fruitCandidates())->bestScore;
 
-        $this->assertSame(1, $linked->catalogProductId);
+        $linked = $this->matcher($score)->match('MELE GOLD', null, $this->fruitCandidates());
+        $unlinked = $this->matcher(min(1.0, $score + 0.01))->match('MELE GOLD', null, $this->fruitCandidates());
+
+        $this->assertSame(7, $linked->catalogProductId);
         $this->assertNull($unlinked->catalogProductId);
         $this->assertSame(MatchReason::BelowThreshold, $unlinked->reason);
     }
@@ -309,7 +517,7 @@ class ProductMatcherTest extends TestCase
         ];
     }
 
-    public function test_normalisation_prefix_of_at_least_three_characters_counts_as_abbreviation(): void
+    public function test_normalisation_prefix_of_at_least_four_characters_counts_as_abbreviation(): void
     {
         $candidates = [$this->candidate(7, 'Mele Golden Delicious'), $this->candidate(3, 'Pere Abate Fetel')];
 
@@ -318,7 +526,6 @@ class ProductMatcherTest extends TestCase
 
         $short = $this->matcher()->match('MELE GO', null, $candidates);
         $this->assertNull($short->catalogProductId);
-        $this->assertSame(MatchReason::BelowThreshold, $short->reason);
     }
 
     public function test_normalisation_similar_spelling_counts_through_trigram_dice(): void

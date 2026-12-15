@@ -1,14 +1,18 @@
 <?php
 
 /**
- * HELD-OUT SET. This set must never be used to tune weights, threshold or lead (or any other matcher parameter or
- * word list). It only measures how the matcher behaves on lines it was not tuned on (spec 002, review finding S4,
- * AC-51, AC-70). If a row here is wrong, fix the matcher with rows added to descriptions.php, never by reading
- * this file. Rows here must not appear in descriptions.php.
+ * REGRESSION SET, no longer blind (Review 4, spec 002 S4). It was written blind, but its rows then drove the
+ * processing-word guard (4 rows depended on it), so it is tuning data now. It is kept to catch regressions of the
+ * fail-safe matcher (every description token explained, first word of the product matched, abbreviations of 4 letters or
+ * more, near-spelling not bridging products). A real held-out set lives in holdout_blind.php. Rows here must not appear
+ * in descriptions.php.
  *
  * Same shape as descriptions.php: `expected` is the Starter catalogue product name (catalog.php) a careful human would
  * link, or null when the line must stay unlinked (processed or compound good, non-food, other category, not in the
- * catalogue, ambiguous variety, or unit mismatch).
+ * catalogue, ambiguous variety, unit mismatch, or refused by the fail-safe rules).
+ *
+ * Changed by the fail-safe decision: LATTUGA ROMANA (rule 2: the first word "Insalata" is not in the description) is
+ * now null, a missed link. No row has a brand, so no other expectation changed.
  *
  * @return list<array{description: string, unit: string|null, expected: string|null}>
  */
@@ -25,7 +29,6 @@ return [
     ['description' => 'UVA MOSCATO', 'unit' => null, 'expected' => 'Uva Italia O Moscato'],
     ['description' => 'KIWI VERDI BIO', 'unit' => 'kg', 'expected' => 'Kiwi Verdi'],
     ['description' => 'CAVOLFIORI BIANCHI', 'unit' => null, 'expected' => 'Cavolfiori Bianchi'],
-    ['description' => 'LATTUGA ROMANA', 'unit' => null, 'expected' => 'Insalata Lattuga Romana'],
     ['description' => 'RADICCHIO ROSSO TREVISO', 'unit' => null, 'expected' => 'Radicchio Rosso Di Treviso'],
     ['description' => 'SPINACI BIO', 'unit' => null, 'expected' => 'Spinaci A Foglia Liscia O Riccia'],
     ['description' => 'PEPERONI LUNGHI VERDI', 'unit' => null, 'expected' => 'Peperoni Lunghi Verdi'],
@@ -65,6 +68,7 @@ return [
     ['description' => 'PROSCIUTTO COTTO', 'unit' => null, 'expected' => null],
     ['description' => 'PANE CASERECCIO', 'unit' => null, 'expected' => null],
     ['description' => 'ARANCE TAROCCO', 'unit' => null, 'expected' => null],
+    ['description' => 'LATTUGA ROMANA', 'unit' => null, 'expected' => null],
     ['description' => 'ZUCCHINE', 'unit' => null, 'expected' => null],
     // Expected unlinked: ambiguous variety or unit mismatch.
     ['description' => 'MELE BIO', 'unit' => null, 'expected' => null],

@@ -11,6 +11,7 @@ enum MatchReason
     case NoTokens;
     case BelowThreshold;
     case NoLead;
-    case ProcessedGood;
+    case UnexplainedWord;
+    case FirstWordMissing;
     case UnitMismatch;
 }

@@ -1,5 +1,98 @@
 # Review: 002 Grocery receipt extraction
 
+## Review 4 (2026-12-15), phase `mvp`
+
+Scope: Review 3's finding S4, then a regression pass over the MVP matrix. Branch `feat/002-grocery-receipt-extraction` at `2fd4674`, working tree clean. Since Review 3 (`465e445`) there is one commit. It changes `ProductMatcher` (`PROCESSING_WORDS`, `processingWords()`, a guard after the lead check), adds `MatchReason::ProcessedGood`, adds 18 negative rows to `descriptions.php` (now 71 rows), adds the new `holdout.php` (57 rows), adds 3 calibration tests and 1 unit test, and updates plan D9, D12 and §12.3. Routes, controllers, Resources, migrations, config, `AppServiceProvider`, `mobile/` and dependencies are unchanged (`git diff 465e445..HEAD --name-only`). Nothing else uses `MatchReason::`, so the new case cannot break a `match`.
+
+### Gates
+| Gate | Result |
+|---|---|
+| `php artisan test --compact` (full suite) | 991 passed, 1 skipped (`ImagickCapabilitiesTest` HEIC, P11 reason), 5103 assertions, 338 s, exit 0. Review 3 had 987, so 4 tests were added |
+| `pint --test` | pass (278 files) |
+| `phpstan analyse` (level 7) | no errors |
+| `route:list --path=api` | 25 routes, unchanged. The 8 receipt routes still match plan §4 MVP rows |
+| mobile `npm test` / `lint` / `typecheck` | not re-run: `git diff 465e445..HEAD -- mobile` is empty. Review 3 results stand (48 suites, 508 tests, lint and types clean) |
+
+### AC matrix (MVP), regression
+All Review 3 rows were re-checked against `2fd4674`. The commit touches only `ProductMatcher`, its enum, its fixtures and its tests, so every row outside AC-51, AC-70 and AC-71 is unchanged and its tests pass unchanged. Those rows are AC-1 to AC-18, AC-20 to AC-22, AC-25, AC-26, AC-30 to AC-33, AC-35, AC-36, AC-42 to AC-44, AC-48 to AC-50, AC-52 to AC-54, AC-56 to AC-58, AC-60 to AC-64, AC-68, AC-69, R1 to R8 (MVP parts), R11 to R16. See Review 3's table for their tests.
+
+| AC | Test(s) | Implementation | Verdict | Note |
+|---|---|---|---|---|
+| AC-51 | Review 3 tests, plus `ProductMatcherCalibrationTest::test_ac51_holdout_coverage_stays_above_the_floor` (floor 0.95; 23/24) | `ProductMatcher::match` | ✅ | Coverage holds on both sets. The new guard wrongly blocks some 3-letter abbreviations (N13) |
+| AC-53 | unchanged, still green | the unit check now runs after the guard | ✅ | A rejected best candidate never reaches the unit check, and no second candidate is tried |
+| AC-70 | Review 3 tests, plus `ProductMatcherTest::test_ac70_processed_good_on_a_one_word_product_is_not_linked`, `ProductMatcherCalibrationTest::test_ac70_no_wrong_links_on_the_holdout_set`, `test_holdout_set_is_large_enough_and_disjoint_from_the_tuning_set` | threshold, then lead, then `ProcessedGood`, then unit. The guard returns `null` and never tries the second best (verified in the code) | ✅ | The behaviour the AC asks for (threshold and lead) is unchanged and proven. "Zero wrong links" still does not hold out of sample (S4, below). The new unit test asserts only `null`, not `MatchReason::ProcessedGood`, and has no case where the second best would qualify (N14) |
+| AC-71 | unchanged, still green | the guard is a pure function of the tokens | ✅ | Deterministic |
+
+### Deferred to `later` (not marked ❌)
+Unchanged from Review 3. Entirely later: AC-19, AC-23, AC-24, AC-27, AC-28, AC-29, AC-34, AC-37, AC-38, AC-39, AC-40, AC-45, AC-46, AC-47, AC-59, AC-65, AC-66, AC-67; R9, R10. The later parts of split ACs are as listed in Review 3 (HEIC in AC-1, AC-2 and R8; the edit, reopen, retry and delete parts of AC-20, AC-21, AC-25, AC-26, AC-33, AC-44, AC-48 and AC-49; R6/R11 warnings; R16 opt-out). AC-41 and AC-55 are removed.
+
+### S4: is it closed?
+**Not fully.** The rows Review 3 reported are fixed, but the structural cause is still there, and a fresh batch still produces wrong links.
+
+**1. Review 3 probe, re-run (27 descriptions, 0.55 / 0.1):** all 6 earlier wrong links are now unlinked with `ProcessedGood`: `SUCCO ANANAS`, `ANANAS SCIROPPATO`, `TORTA CAROTE`, `SUCCO CAROTE`, `CETRIOLI SOTTACETO`, `CLEMENTINE SUCCO`. The other 21 rows are unchanged and unlinked. There are no wrong links.
+
+**2. Fresh batch (about 450 descriptions in neither fixture: processed goods, compound products, brands, bio/IGP labels, abbreviations, varieties, non-produce words).** These wrong or doubtful automatic links remain:
+
+| Description | Linked to | Score / second | Why it is wrong |
+|---|---|---|---|
+| `PASTA` | Pesche Pasta Gialla | 0.8333 / 0 | A very common grocery word links to peaches. It matches a non-head token of a 3-word name exactly |
+| `PASTA GIALLA` | Pesche Pasta Gialla | 0.9167 / 0.35 | Same cause |
+| `FINOCCHIONA` | Finocchi Tondi | 0.6050 / 0 | A salami. Trigram Dice on a single token |
+| `FINOCCHIETTO` | Finocchi Tondi | 0.5750 / 0 | Wild fennel, an herb. Same cause |
+| `FAGIOLI` | Fagiolini Metis | 0.7375 / 0 | Beans (usually dried or canned), not green beans |
+| `CIPOLLE ROSSE IN AGRODOLCE` | Cipolle Rosse | 0.75 / 0.375 | Preserve. `agrodolce` is not in the list |
+| `CETRIOLI AGRODOLCE` | Cetrioli | 0.625 / 0 | Preserve. The holdout row `CETRIOLINI AGRODOLCE` passes only because Dice brings it to 0.5071 |
+| `ANANAS CANDITO` | Ananas | 0.625 / 0.42 | Candied fruit |
+| `POMODORI CILIEGINI LATTINA` | Pomodori … Ciliegini … | 0.60 / 0.33 | Canned. `lattina` is not in the list |
+| `POMODORI PERINI` | Pomodori … Datterini | 0.7053 / 0.46 | Different variety (Dice perini/datterini) |
+| `PESCHE PASTA BIANCA` | Pesche Pasta Gialla | 0.6667 / 0.375 | White-flesh peaches, not yellow |
+| `CIPOLLOTTO ROSSO` | Cipolle Rosse | 0.6346 / 0.46 | Spring onion, not red onion |
+| doubtful: `CAROTE GRATTUGIATE`, `CAROTE JULIENNE`, `CAROTE A RONDELLE`, `ANANAS FETTE`/`A FETTE`/`PEZZI`/`DEL MONTE` | Carote / Ananas | 0.625 / ≤0.42 | Cut or bagged (IV gamma) goods, or, for pineapple, usually canned |
+
+The cause is the one Review 3 described. A one-word product name plus any unexplained word scores 0.625, and a description that contains any token of a product name exactly scores high. A blacklist of processing words cannot close an open vocabulary (`agrodolce`, `candito`, `lattina`, `grattugiate`, `trifolati`, `caramellate` …). A **whitelist** fails safe. For example, allow an unexplained description token only if it is a known benign qualifier (`bio`, `igp`, `dop`, an origin, a brand, a size), and leave the line unlinked otherwise. That costs coverage, never correctness. A second option is to require that the product name's head (first) token is matched, which would stop `PASTA` → Pesche Pasta Gialla. A third is a single-token Dice floor for one-token descriptions (`FAGIOLI`, `FINOCCHIONA`).
+
+**3. False blocks by the guard (missed links, never wrong ones).** A receipt token of 3 or more letters matches a processing word when it is a prefix of that word. Three-letter abbreviations of catalogue head nouns therefore collide:
+
+| Description | Collides with | Result |
+|---|---|---|
+| `PAT`, `PAT COMUNI`, `PAT COM LUNGHE` | `patatine` | `ProcessedGood` (score 0.95) |
+| `PES PERCOCHE`, `PES PASTA GIALLA`, `PES GIALLE` | `pesto` | `ProcessedGood` (score 0.97) |
+| `SPI FOGLIA` | `spiedini` | `ProcessedGood` |
+| `POM SAN MAR` | `marmellata` | `ProcessedGood`. This is the only collision the plan documents |
+
+`PAT` and `PES` are very common receipt abbreviations. Full words are not falsely blocked. `cotto`, `crema`, `estratto` and `arrosto` block only when they are in the description and missing from the product name (`CREMA DI CAROTE` and `VELLUTATA DI CAROTE` are correctly blocked). No catalogue product name contains a listed word except `sugo`, and `Pomodori Da Sugo …` keeps linking (`POMODORI SUGO ROMA` → Roma). `POM SAN MARZ` and `CIP BIANCHE` link correctly. A fix would be a minimum prefix of 4 letters, or to skip a prefix that is also a prefix of a catalogue token (N13).
+
+**4. No fallback to the second best:** verified in the code. `ProcessedGood` returns `new MatchOutcome(null, …)` straight after the best candidate is checked, and no other candidate is examined. No test pins this down for the guard path (N14).
+
+**5. Is the holdout independent?** **No, not for the guard.** Exactly 4 holdout rows depend on the guard (the other nulls are unlinked by threshold, lead or unit): `MARMELLATA CLEMENTINE`, `CAROTE SURGELATE`, `YOGURT ANANAS` and `CIPOLLE BIANCHE FRITTE`. That matches the 4 holdout failures the test-engineer saw before the fix was written, and `CIPOLLE BIANCHE FRITTE` was already in Review 3. The words that fix them (`marmellata`, `surgelate`, `yogurt`, `fritte`) are all in the list. So "green on the first run" is no out-of-sample evidence for the guard. Plan D12 also says the list was written "before the holdout was run", which contradicts what the coordinator reported. The holdout is still a useful regression set, but it is now tuning data. A real held-out set has to be written by someone who has not seen the matcher or its failures, after the list is frozen, and S2's real receipt descriptions are the natural source.
+
+### Cross-cutting checks
+- Authorization, API contract (`types.ts` vs Resources), mobile secrets, mass assignment, DB constraints and input validation: no change since Review 3, and Review 3's conclusions stand.
+- N+1: the guard tokenises only the best candidate's name once per line, so there are no new queries (pure class).
+- Scope: the guard is inside R15's "similarity score" freedom (the algorithm is chosen in the plan) and recorded as D12. No spec change is needed.
+- Docblock nit: the `PROCESSING_WORDS` comment says "Agli Bianchi Secchi" keeps "secchi", but `secco`/`secchi` is not in the list. That is why `POMODORI SECCHI`, `FICHI SECCHI` and similar words are not guarded (they stay unlinked only because they score low against this catalogue). See N15.
+
+### Findings (by severity)
+**Blocking:** none for the MVP phase. No AC is broken.
+
+**Should fix**
+- **S4 (partly closed, still a release gate with S2).** The 6 reported wrong links are fixed, and the Review 3 probe is clean. A fresh out-of-sample batch still gives about 12 clear wrong links, including `PASTA` → Pesche Pasta Gialla, `FINOCCHIONA` → Finocchi Tondi, `FAGIOLI` → Fagiolini and `CETRIOLI AGRODOLCE` → Cetrioli (table above). The blacklist cannot cover the vocabulary. Prefer a fail-safe rule (a whitelist of benign unexplained tokens, a head-token requirement, a single-token Dice floor), re-measure on a holdout written independently of the matcher, and record the result in D12. With automatic confirmation and no reopening in the MVP (Q17), every one of these links is permanent.
+- **S2 (open, release gate).** No live `receipts:extract-smoke` run is recorded in plan §4b.
+- **S3 (open, release gate).** `AppServiceProvider` still sets only `timeout` (`receipts.claude.timeout_seconds`) and no `maxRetries`, with the job `$timeout` at 80 s.
+- **S5 (open, before P14 and production).** `config/database.php` still sets no `timezone` on `pgsql`. The two `confirmed_at`/`extracted_at` write paths are unchanged.
+
+**Nits**
+- N1, N2, N3, N5 (Ghostscript stderr still printed in this run), N6, N10, N11 (float lead comparison), N12: open, unchanged. N4 partly closed as in Review 3. N7 superseded, N8 closed, N9 informational (338 s).
+- **N13 (new).** The guard's 3-letter prefix rule falsely blocks `PAT…`, `PES…`, `SPI…` and `MAR`. This costs coverage only. Raise the minimum prefix to 4, or ignore a prefix that is also a prefix of a catalogue token. Add these rows to `descriptions.php`.
+- **N14 (new).** No test asserts `MatchReason::ProcessedGood`, and no test has a guard-rejected best with a second candidate that would otherwise qualify (threshold and lead met). Such a test would pin down "never falls back" for the guard path, as `test_ac53_*` does for the unit path.
+- **N15 (new).** The `PROCESSING_WORDS` docblock example ("Agli Bianchi Secchi keeps secchi") refers to a word that is not in the list. Plan D12's claim that the list was written before the holdout was run conflicts with the 4 pre-fix holdout failures. Correct both.
+
+### Verdict
+**Ready** for the MVP phase. Every MVP AC is still covered by tests that assert the behaviour, and the four backend gates pass on `2fd4674` (mobile unchanged). S4 is **not closed**. It is narrowed, and it stays a release gate together with S2, S3 and S5, to be cleared before any real User's receipt is confirmed automatically.
+
+**mvp verified** (2026-12-15, Review 4). The spec status stays `in-progress`.
+
+
 ## Review 3 (2026-12-15), phase `mvp`
 
 Scope: task V2. Every MVP AC of spec §10 as amended on 2026-12-15 (automatic matching and Automatic confirmation, plan §12, D7 to D11). That means the old MVP ACs, plus AC-51 to AC-54, AC-56 to AC-58, AC-60 to AC-64 and AC-68 to AC-71, R15, R16, the MVP parts of R6 and R11 (as R16 conditions), and the amended AC-8 and AC-30. AC-55 is removed. AC-27, AC-59 and AC-65 to AC-67 are later. Tasks A1 to A11, M1 to M8. Branch `feat/002-grocery-receipt-extraction` at `465e445`, working tree clean.

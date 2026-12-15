@@ -12,9 +12,10 @@ use InvalidArgumentException;
  *
  * Pure: no database, deterministic. It never falls back to the second-best product.
  *
- * Processing-word guard (plan D12): a description that carries a processing or compound-product word the best product's
- * name does not carry ("SUCCO ANANAS" against "Ananas") is never linked, because token scoring alone cannot tell juice
- * from fruit.
+ * Fail-safe rules (plan D13): a wrong automatic link is permanent, so the best product is refused unless every
+ * description token is explained by a token of its name or is a harmless label, and the first word of its name is
+ * explained by a description token. An abbreviation needs 4 letters, and near-spelling is one letter of difference at
+ * most, so it never bridges two products (fagioli and fagiolini, finocchiona and finocchi).
  */
 final class ProductMatcher
 {
@@ -26,36 +27,26 @@ final class ProductMatcher
     private const array STOP_WORDS = ['di', 'da', 'a', 'e', 'o', 'con', 'in', 'al', 'alla', 'del', 'della', 'x', 'tipo', 'g', 'gr', 'kg', 'ml', 'cl', 'l', 'lt', 'pz'];
 
     /**
-     * Words that mark a processed, preserved, cooked or compound good (juice, jam, frozen, canned, snack, dessert...).
-     * Written from general knowledge of Italian grocery receipts and from the tuning fixture only, never from the
-     * holdout set. Singular and plural, masculine and feminine forms are listed because a receipt token matches a word
-     * when it is equal to it or is a prefix of at least 3 characters ("SURG", "SCIROPP"). A word counts as present in a
-     * product name by the same rule, so "Agli Bianchi Secchi" keeps "secchi". Extend the list here, in one place.
+     * Labels that never block a link when the product name does not carry them: organic, quality, origin, packaging.
+     * Brands are not here on purpose. They earn no credit: an unmatched harmless token scores 0 like any other.
+     * Extend the list here, in one place, and only with words that cannot change which product it is.
      *
      * @var list<string>
      */
-    private const array PROCESSING_WORDS = [
-        // Juices and drinks
-        'succo', 'succhi', 'spremuta', 'centrifugato', 'estratto', 'frullato', 'smoothie', 'nettare', 'bevanda', 'bibita', 'sciroppo',
-        // Jams, preserves, sauces, canned
-        'confettura', 'marmellata', 'composta', 'passata', 'sugo', 'salsa', 'polpa', 'pelati', 'concentrato', 'conserva',
-        'ketchup', 'maionese', 'pesto', 'scatola', 'sottaceto', 'sottaceti', 'sottolio', 'sciroppato', 'sciroppata', 'sciroppati', 'aceto',
-        // Frozen, dried, cooked, fried
-        'surgelato', 'surgelata', 'surgelati', 'surgelate', 'congelato', 'congelata', 'congelati', 'congelate',
-        'essiccato', 'essiccata', 'essiccati', 'essiccate', 'disidratato', 'disidratata', 'disidratati', 'disidratate',
-        'liofilizzato', 'fritto', 'fritta', 'fritti', 'fritte', 'cotto', 'cotta', 'cotti', 'cotte', 'precotto', 'precotta',
-        'lessato', 'lessata', 'lesso', 'lesse', 'arrosto', 'grigliato', 'grigliata', 'grigliati', 'grigliate',
-        'impanato', 'impanata', 'impanati', 'impanate', 'gratinato', 'ripieno', 'ripiena', 'ripieni', 'ripiene',
-        // Snacks, sweets, dairy and ready meals
-        'chips', 'patatine', 'yogurt', 'yoghurt', 'gelato', 'sorbetto', 'torta', 'crostata', 'biscotti', 'merendina', 'budino',
-        'crema', 'purea', 'gnocchi', 'vellutata', 'minestrone', 'zuppa', 'brodo', 'polpette', 'burger', 'hamburger', 'spiedini', 'pizza',
+    private const array HARMLESS_WORDS = [
+        'bio', 'biologico', 'biologica', 'igp', 'dop', 'stg', 'extra',
+        'fresco', 'fresca', 'freschi', 'fresche',
+        'italia', 'italiano', 'italiana', 'italiani', 'italiane', 'nostrano', 'nostrana', 'nostrani', 'nostrane',
+        'sicilia', 'puglia', 'calabria', 'campania', 'sardegna', 'lazio', 'toscana', 'veneto', 'piemonte', 'lombardia',
+        'liguria', 'abruzzo', 'basilicata', 'umbria', 'marche', 'molise', 'emilia', 'romagna', 'friuli', 'trentino',
+        'sfuso', 'sfusa', 'sfusi', 'sfuse', 'cat', 'categoria', 'vaschetta', 'retina', 'busta',
     ];
+
+    private const int MIN_ABBREVIATION_LENGTH = 4;
 
     private const float PREFIX_SIMILARITY = 0.9;
 
-    private const float DICE_FACTOR = 0.8;
-
-    private const float MIN_DICE = 0.5;
+    private const float SPELLING_SIMILARITY = 0.8;
 
     private const float DESCRIPTION_WEIGHT = 0.75;
 
@@ -105,8 +96,12 @@ final class ProductMatcher
         }
 
         $productTokens = $this->tokens($best['candidate']->name);
-        if (array_diff($this->processingWords($descriptionTokens), $this->processingWords($productTokens)) !== []) {
-            return new MatchOutcome(null, MatchReason::ProcessedGood, $bestScore, $secondScore);
+        if ($this->hasUnexplainedToken($descriptionTokens, $productTokens)) {
+            return new MatchOutcome(null, MatchReason::UnexplainedWord, $bestScore, $secondScore);
+        }
+
+        if (! $this->firstWordIsExplained($descriptionTokens, $productTokens)) {
+            return new MatchOutcome(null, MatchReason::FirstWordMissing, $bestScore, $secondScore);
         }
 
         if ($lineUnit !== null && $lineUnit !== $best['candidate']->unit) {
@@ -117,23 +112,45 @@ final class ProductMatcher
     }
 
     /**
-     * The processing words the tokens stand for, each once.
-     *
-     * @param  list<string>  $tokens
-     * @return list<string>
+     * @param  list<string>  $descriptionTokens
+     * @param  list<string>  $productTokens
      */
-    private function processingWords(array $tokens): array
+    private function hasUnexplainedToken(array $descriptionTokens, array $productTokens): bool
     {
-        $found = [];
-        foreach ($tokens as $token) {
-            foreach (self::PROCESSING_WORDS as $word) {
-                if ($token === $word || (strlen($token) >= 3 && str_starts_with($word, $token))) {
-                    $found[$word] = true;
+        foreach ($descriptionTokens as $descriptionToken) {
+            if (in_array($descriptionToken, self::HARMLESS_WORDS, true)) {
+                continue;
+            }
+
+            $explained = false;
+            foreach ($productTokens as $productToken) {
+                if ($this->similarity($descriptionToken, $productToken) > 0.0) {
+                    $explained = true;
+                    break;
                 }
+            }
+
+            if (! $explained) {
+                return true;
             }
         }
 
-        return array_map('strval', array_keys($found));
+        return false;
+    }
+
+    /**
+     * @param  list<string>  $descriptionTokens
+     * @param  list<string>  $productTokens
+     */
+    private function firstWordIsExplained(array $descriptionTokens, array $productTokens): bool
+    {
+        foreach ($descriptionTokens as $descriptionToken) {
+            if ($this->similarity($descriptionToken, $productTokens[0]) > 0.0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -186,45 +203,30 @@ final class ProductMatcher
         return round($score, 4);
     }
 
+    /**
+     * 1.0 for equal tokens. 0.9 for an abbreviation: a prefix of at least 4 letters that ends on a consonant, because a
+     * token that ends on a vowel is a whole word (fagioli is not an abbreviation of fagiolini). 0.8 for a spelling that
+     * differs by one letter (banana/banane, aglio/agli), never two. Three-letter tokens only count when equal.
+     */
     private function similarity(string $descriptionToken, string $productToken): float
     {
         if ($descriptionToken === $productToken) {
             return 1.0;
         }
 
-        if (strlen($descriptionToken) >= 3 && str_starts_with($productToken, $descriptionToken)) {
-            return self::PREFIX_SIMILARITY;
-        }
-
-        $dice = $this->dice($descriptionToken, $productToken);
-
-        return $dice >= self::MIN_DICE ? self::DICE_FACTOR * $dice : 0.0;
-    }
-
-    private function dice(string $a, string $b): float
-    {
-        $trigramsA = $this->trigrams($a);
-        $trigramsB = $this->trigrams($b);
-
-        if ($trigramsA === [] || $trigramsB === []) {
+        $length = strlen($descriptionToken);
+        if ($length < self::MIN_ABBREVIATION_LENGTH) {
             return 0.0;
         }
 
-        $common = count(array_intersect($trigramsA, $trigramsB));
-
-        return 2 * $common / (count($trigramsA) + count($trigramsB));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function trigrams(string $token): array
-    {
-        $grams = [];
-        for ($i = 0; $i <= strlen($token) - 3; $i++) {
-            $grams[substr($token, $i, 3)] = true;
+        if (str_starts_with($productToken, $descriptionToken) && ! str_contains('aeiou', $descriptionToken[$length - 1])) {
+            return self::PREFIX_SIMILARITY;
         }
 
-        return array_map('strval', array_keys($grams));
+        if (strlen($productToken) >= self::MIN_ABBREVIATION_LENGTH && levenshtein($descriptionToken, $productToken) === 1) {
+            return self::SPELLING_SIMILARITY;
+        }
+
+        return 0.0;
     }
 }

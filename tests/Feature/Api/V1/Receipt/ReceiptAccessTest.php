@@ -57,6 +57,7 @@ class ReceiptAccessTest extends TestCase
             'show' => ['GET', '/api/v1/receipts/{id}'],
             'file' => ['GET', '/api/v1/receipts/{id}/file'],
             'delete line' => ['DELETE', '/api/v1/receipts/{id}/lines/01jf8z6q0t3w5y7a9c1e3g5j7k'],
+            'confirm' => ['POST', '/api/v1/receipts/{id}/confirm'],
         ];
     }
 

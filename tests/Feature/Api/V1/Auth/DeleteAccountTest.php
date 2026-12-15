@@ -5,6 +5,9 @@ namespace Tests\Feature\Api\V1\Auth;
 use App\Models\AuthCode;
 use App\Models\CatalogProduct;
 use App\Models\PriceOverride;
+use App\Models\Receipt;
+use App\Models\ReceiptDescriptionLink;
+use App\Models\ReceiptLine;
 use App\Models\ReferencePrice;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,6 +74,58 @@ class DeleteAccountTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->withToken($plain)->getJson(self::URL)->assertUnauthorized();
+    }
+
+    public function test_ac39_receipts_lines_links_files_and_consent_are_deleted(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create([
+            'receipt_consent_provider' => config('receipts.provider.key'),
+            'receipt_consent_at' => now(),
+        ]);
+        $receipt = Receipt::factory()->for($user)->toReview()->create();
+        $line = ReceiptLine::factory()->for($receipt)->create();
+        $confirmed = Receipt::factory()->for($user)->confirmed()->create();
+        $link = ReceiptDescriptionLink::factory()->create(['user_id' => $user->id]);
+        Storage::disk('local')->put($receipt->file_path, 'bytes');
+        Storage::disk('local')->put($confirmed->file_path, 'bytes');
+
+        Sanctum::actingAs($user);
+        $this->deleteJson(self::URL, ['current_password' => self::PASSWORD])->assertNoContent();
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('receipts', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('receipt_lines', ['id' => $line->id]);
+        $this->assertDatabaseMissing('receipt_description_links', ['id' => $link->id]);
+        Storage::disk('local')->assertMissing($receipt->file_path);
+        Storage::disk('local')->assertMissing($confirmed->file_path);
+        $this->assertFalse(Storage::disk('local')->exists("users/{$user->id}"));
+    }
+
+    public function test_ac40_other_users_receipts_lines_links_and_the_catalog_remain(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $other = User::factory()->create([
+            'receipt_consent_provider' => config('receipts.provider.key'),
+            'receipt_consent_at' => now(),
+        ]);
+        $product = CatalogProduct::factory()->create();
+        Receipt::factory()->for($user)->toReview()->create();
+        $receipt = Receipt::factory()->for($other)->toReview()->create();
+        $line = ReceiptLine::factory()->for($receipt)->linkedTo($product)->create();
+        $link = ReceiptDescriptionLink::factory()->create(['user_id' => $other->id, 'catalog_product_id' => $product->id]);
+        Storage::disk('local')->put($receipt->file_path, 'bytes');
+
+        Sanctum::actingAs($user);
+        $this->deleteJson(self::URL, ['current_password' => self::PASSWORD])->assertNoContent();
+
+        $this->assertDatabaseHas('receipts', ['id' => $receipt->id]);
+        $this->assertDatabaseHas('receipt_lines', ['id' => $line->id, 'catalog_product_id' => $product->id]);
+        $this->assertDatabaseHas('receipt_description_links', ['id' => $link->id]);
+        $this->assertDatabaseHas('catalog_products', ['id' => $product->id]);
+        $this->assertNotNull($other->fresh()?->receipt_consent_at);
+        Storage::disk('local')->assertExists($receipt->file_path);
     }
 
     public function test_ac39_trigger_removes_tokens_when_a_user_row_is_deleted_directly(): void

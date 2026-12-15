@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\PriceOverrideController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ProvinceController;
+use App\Http\Controllers\Api\V1\ReceiptConfirmationController;
 use App\Http\Controllers\Api\V1\ReceiptConsentController;
 use App\Http\Controllers\Api\V1\ReceiptController;
 use App\Http\Controllers\Api\V1\ReceiptFileController;
@@ -74,5 +75,6 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
         Route::get('/receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show');
         Route::get('/receipts/{receipt}/file', [ReceiptFileController::class, 'show'])->name('receipts.file.show');
         Route::delete('/receipts/{receipt}/lines/{line}', [ReceiptLineController::class, 'destroy'])->scopeBindings()->name('receipts.lines.destroy');
+        Route::post('/receipts/{receipt}/confirm', [ReceiptConfirmationController::class, 'store'])->name('receipts.confirm');
     });
 });

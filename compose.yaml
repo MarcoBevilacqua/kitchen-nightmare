@@ -22,6 +22,22 @@ services:
             - sail
         depends_on:
             - pgsql
+    queue:
+        image: 'sail-8.5/app'
+        command: 'php artisan queue:work --tries=3 --timeout=85'
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            - pgsql
+            - laravel.test
+        restart: unless-stopped
     pgsql:
         image: 'postgres:18-alpine'
         ports:

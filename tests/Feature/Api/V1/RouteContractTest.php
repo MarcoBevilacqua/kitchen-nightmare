@@ -45,6 +45,7 @@ class RouteContractTest extends TestCase
             'show receipt' => ['GET', 'api/v1/receipts/{receipt}', 'v1.receipts.show', $verified],
             'show receipt file' => ['GET', 'api/v1/receipts/{receipt}/file', 'v1.receipts.file.show', $verified],
             'delete receipt line' => ['DELETE', 'api/v1/receipts/{receipt}/lines/{line}', 'v1.receipts.lines.destroy', $verified],
+            'confirm receipt' => ['POST', 'api/v1/receipts/{receipt}/confirm', 'v1.receipts.confirm', $verified],
             'verify email' => ['POST', 'api/v1/email/verify', 'v1.email.verify', $auth],
         ];
     }

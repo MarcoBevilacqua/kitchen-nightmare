@@ -6,6 +6,14 @@ return [
 
     'not_editable' => 'Lo scontrino non è modificabile in questo stato.',
 
+    'confirm' => [
+        'fix_lines' => 'Correggi le righe evidenziate.',
+        'unrecognised' => 'Riga non riconosciuta: eliminala.',
+        'description' => 'La descrizione è obbligatoria.',
+        'price' => 'Il prezzo è obbligatorio.',
+        'quantity' => 'La quantità deve essere maggiore di zero.',
+    ],
+
     'file' => [
         'required' => 'Seleziona un file.',
         'format' => 'Formato non supportato. Formati accettati: JPG, PNG, WebP, PDF.',

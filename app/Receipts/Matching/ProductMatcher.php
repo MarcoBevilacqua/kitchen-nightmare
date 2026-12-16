@@ -15,7 +15,7 @@ use InvalidArgumentException;
  * Fail-safe rules (plan D13): a wrong automatic link is permanent, so the best product is refused unless every
  * description token is explained by a token of its name or is a harmless label, and the first word of its name is
  * explained by a description token. An abbreviation needs 4 letters, and near-spelling is one letter of difference at
- * most, so it never bridges two products (fagioli and fagiolini, finocchiona and finocchi).
+ * the end of the word only, so it never bridges two products (fagioli and fagiolini, finocchiona and finocchi).
  */
 final class ProductMatcher
 {
@@ -223,10 +223,28 @@ final class ProductMatcher
             return self::PREFIX_SIMILARITY;
         }
 
-        if (strlen($productToken) >= self::MIN_ABBREVIATION_LENGTH && levenshtein($descriptionToken, $productToken) === 1) {
+        if ($this->differsOnlyInTheLastLetter($descriptionToken, $productToken)) {
             return self::SPELLING_SIMILARITY;
         }
 
         return 0.0;
+    }
+
+    /**
+     * True when the tokens share every letter except the last: the last letter is substituted, or one extra or missing
+     * last letter. A difference inside the word (pepe/pere, miele/mele, pesce/pesche) is a different word.
+     */
+    private function differsOnlyInTheLastLetter(string $a, string $b): bool
+    {
+        $lengthA = strlen($a);
+        $lengthB = strlen($b);
+
+        if (min($lengthA, $lengthB) < self::MIN_ABBREVIATION_LENGTH || abs($lengthA - $lengthB) > 1) {
+            return false;
+        }
+
+        $shared = min($lengthA, $lengthB) - ($lengthA === $lengthB ? 1 : 0);
+
+        return $a !== $b && substr($a, 0, $shared) === substr($b, 0, $shared);
     }
 }

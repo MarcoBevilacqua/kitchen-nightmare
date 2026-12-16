@@ -14,7 +14,7 @@ use Tests\TestCase;
 class ProductMatcherBlindHoldoutTest extends TestCase
 {
     /**
-     * Coverage floor. Set to 0.0 on purpose: the real floor is set after the first measured run.
+     * Coverage floor. Set from the first measured run (0.67); raise it only when a measured run supports it.
      */
     private const BLIND_MIN_COVERAGE = 0.67;
 

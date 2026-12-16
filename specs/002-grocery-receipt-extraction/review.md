@@ -1,5 +1,115 @@
 # Review: 002 Grocery receipt extraction
 
+## Review 5 (2026-12-15), phase `mvp`
+
+Scope: S4 after the fail-safe matcher (plan D13), a coverage review of the blind set, a regression pass over the MVP matrix, and the status of the open findings. Branch `feat/002-grocery-receipt-extraction` at `ce16ff0`, working tree clean. Since Review 4 (`2fd4674`) there is one commit. It touches only `ProductMatcher`, `MatchReason`, the three matcher fixtures, the three matcher test classes, `plan.md` and `review.md` (`git diff 2fd4674..HEAD --name-only`). Routes, controllers, Resources, migrations, config, `AppServiceProvider`, `mobile/` and dependencies are unchanged. Nothing outside `ProductMatcher` references `MatchReason::` except `ProductMatcherCalibrationTest` (`UnitMismatch`), so removing `ProcessedGood` breaks no `match`.
+
+### Gates
+| Gate | Result |
+|---|---|
+| `php artisan test --compact` (full suite) | 1036 passed, 1 skipped (`ImagickCapabilitiesTest` HEIC, P11 reason), 5269 assertions, 352 s, exit 0. Review 4 had 991; the new tests are mostly data-provider rows in `ProductMatcherTest` plus the 3 tests of `ProductMatcherBlindHoldoutTest`. The blind test prints `Blind coverage: 27/40 = 67.5% (links made: 27, wrong: 0)` |
+| `pint --test` | pass (280 files) |
+| `phpstan analyse` (level 7) | no errors |
+| `route:list --path=api` | 25 routes, unchanged |
+| mobile `npm test` / `lint` / `typecheck` | not re-run: `git diff 465e445..HEAD -- mobile` is empty. Review 3 results stand (48 suites, 508 tests, lint and types clean) |
+
+### AC matrix (MVP), regression
+Every row outside AC-51, AC-53, AC-70 and AC-71 is unchanged from Review 3/4 and its tests pass unchanged (AC-1 to AC-18, AC-20 to AC-22, AC-25, AC-26, AC-30 to AC-33, AC-35, AC-36, AC-42 to AC-44, AC-48 to AC-50, AC-52, AC-54, AC-56 to AC-58, AC-60 to AC-64, AC-68, AC-69, R1 to R8 (MVP parts), R11 to R16). See Review 3's table for their tests.
+
+| AC | Test(s) | Implementation | Verdict | Note |
+|---|---|---|---|---|
+| AC-51 | Review 3 tests, `ProductMatcherTest::test_ac51_*` (incl. new `test_ac51_brand_word_is_not_harmless_and_blocks_the_link`), `ProductMatcherCalibrationTest` (tuning 37/37, floor 0.97; regression 22/23, floor 0.95), `ProductMatcherBlindHoldoutTest::test_ac51_blind_holdout_coverage_is_reported` (27/40, floor 0.67) | `ProductMatcher::match` | ✅ | The AC asks that a unique best match above the threshold is linked; that still holds and is proven. Coverage dropped by design (D13, accepted by the user); see the blind-miss classification |
+| AC-53 | unchanged (`test_ac53_*`, calibration `UnitMismatch`) | unit check after the fail-safe checks | ✅ | A refused best candidate never reaches the unit check, and no other candidate is tried |
+| AC-70 | Review 3 tests plus `test_ac70_unexplained_word_blocks_the_link` (8 rows), `…_even_against_a_single_candidate`, `test_ac70_harmless_words_do_not_block` (25 rows), `test_ac70_harmless_words_alone_never_link`, `test_ac70_first_word_of_the_product_must_match`, `test_ac70_three_letter_prefix_does_not_count`, `test_ac70_near_spelling_does_not_bridge_different_products`, `test_ac70_rejected_best_candidate_never_falls_back_to_a_qualifying_second_best`, the zero-wrong tests on all three fixtures | threshold, lead, `UnexplainedWord`, `FirstWordMissing`, unit; every refusal returns `null` at once (verified in the code) | ✅ | Threshold and lead behave as the AC asks. "Zero wrong links" holds on every fixture; out of sample one residual class remains (Levenshtein 1 inside a 4-letter word: `PEPE` → Pere, see S4). The tests assert `null`/not `Linked` but never the new reasons (N17) |
+| AC-71 | unchanged, green | pure function, rounded scores, ties by id | ✅ | Deterministic |
+
+Plan check: §12.3 (similarity, score, decision order, reasons), D13 (rules 1 to 4, `HARMLESS_WORDS` list word for word, no fallback) and D9 (0.55 / 0.1, the three coverage figures) match the code and the measured run. D9 now states the S4 result twice in one bullet (N19).
+
+### Deferred to `later` (not marked ❌)
+Unchanged from Review 4. Entirely later: AC-19, AC-23, AC-24, AC-27, AC-28, AC-29, AC-34, AC-37, AC-38, AC-39, AC-40, AC-45, AC-46, AC-47, AC-59, AC-65, AC-66, AC-67; R9, R10. The later parts of split ACs are as listed in Review 3 (HEIC in AC-1, AC-2 and R8; the edit, reopen, retry and delete parts of AC-20, AC-21, AC-25, AC-26, AC-33, AC-44, AC-48 and AC-49; R6/R11 warnings; R16 opt-out). AC-41 and AC-55 are removed.
+
+### S4: is it closed?
+**Closed except for one narrow residual class, which is cheap to fix.** All probes run against `catalog.php` (the 37-product Starter snapshot) at 0.55 / 0.1, line unit `null`.
+
+**1. Review 3 probe (27 rows):** no links; the 6 historic wrong links stay unlinked.
+
+**2. Review 4 batches (`descs.txt` 418 rows, `descs2.txt` 32 rows):** 61 links, every one of the Review 4 wrong links is gone: `PASTA`, `PASTA GIALLA` (`FirstWordMissing`), `FINOCCHIONA`, `FINOCCHIETTO`, `FAGIOLI`, `POMODORI PERINI`, `CIPOLLOTTO ROSSO` (`BelowThreshold`), `CIPOLLE ROSSE IN AGRODOLCE`, `CETRIOLI AGRODOLCE`, `ANANAS CANDITO`, `POMODORI CILIEGINI LATTINA`, `PESCHE PASTA BIANCA`, `CAROTE GRATTUGIATE`, `CAROTE JULIENNE`, `ANANAS FETTE`, `ANANAS DEL MONTE` (`UnexplainedWord`). No clear wrong link remains in these batches.
+
+**3. Fresh adversarial batch (189 rows aimed at the new rules):** harmless words alone and combined with other products, every non-first word of every product name on its own (`ABATE`, `GOLDEN`, `TREVISO`, `MOSCATO`, `CORNETTI`, `ROMANO`, `FRESCO`, `ITALIA` …), consonant-ending prefixes (`PATAT`, `FAGIOL`, `CAVOL`, `FINOCCH`, `LATT`, `PEPERON`, `CIPOLL`, `LIMON`, `PESC`), and Levenshtein-1 neighbours of catalogue words (`PEPE`, `PERLE`, `MIELE`, `PESCE`, `TONNO`, `SECCHIO`, `CILIEGINE`, `PASTE`, `CAPPUCCIO`, `RICCIO`). The first-word rule refused every lone non-first word, and harmless words never linked on their own.
+
+Clear wrong links:
+
+| Description | Linked to | Score / second | Cause |
+|---|---|---|---|
+| `PEPE` | Pere Abate Fetel | 0.6833 / 0 | `pepe`/`pere` are Levenshtein 1 (a middle letter), both 4 letters; first word `pere` is "explained" by the same token |
+| `PERLE` | Pere Abate Fetel | 0.6833 / 0 | `perle`/`pere`, one inserted letter in the middle. Rare as a whole line |
+
+`MIELE` (vs `mele`) and `PESCE` (vs `pesche`) have the same defect but are saved only by a tie between two apple / two peach products (`NoLead`). With a catalogue that has one apple product, `MIELE` would link to it. `PEPE NERO`, `PEPE BIO` stay unlinked (unexplained word or below threshold), so the risk is the lone word.
+
+Doubtful links (policy, not mechanism; consistent with the tuning set, which expects `PATATE` → Patate Comuni Lunghe):
+- generic word to the only variety in the catalogue: `PERE`, `PERA` → Pere Abate Fetel; `KIWI` → Kiwi Verdi; `RADICCHIO` → Radicchio Rosso Di Treviso; `MELE ROSSE`, `MELA ROSSA` → Mele Delicious Rosse; `PEPERONI VERDI`, `PEPERONI LUNGHI` → Peperoni Lunghi Verdi; `POMODORI CILIEGINI`, `POMODORI CILIEGINO`, `POMODORI GRAPPOLO` → Ciliegini Rossi A Grappolo. The blind author's convention (`MELE (SFUSE)`, `LIMONI`, `CIPOLLE` → no link) is only applied when there are several varieties.
+- a single truncated token: `PATAT` → Patate (could be `PATATINE`), `FAGIOL` → Fagiolini (could be `FAGIOLI`), `CAVOL` → Cavolfiori (could be `CAVOLO`), `FINOCCH` → Finocchi (could be `FINOCCHIONA`). Real receipts rarely cut a whole line to one 5-to-7-letter token, so the risk is low.
+- `INSALATA BUSTA ROMANA` → Insalata Lattuga Romana: `busta` signals washed bagged salad (IV gamma); `CAROTE BUSTA` → Carote likewise. `SPINACI BUSTA` and `FAGIOLINI BUSTA` stay unlinked only because they fall below the threshold.
+
+**Fix for the residual class (measured, not applied):** I ran a copy of the matcher outside the repo with near-spelling limited to the word ending (the two tokens share every letter except the last one or two positions, i.e. Levenshtein 1 with the difference at the end). Result: tuning 37/37, regression 22/23, blind 27/40, still 0 wrong on all three; on all four probe batches it removes exactly `PEPE` and `PERLE` and loses no other link (`banana/banane`, `aglio/agli`, `finocchio/finocchi`, `cavolfiore/cavolfiori`, `cetriolo/cetrioli`, `clementina/clementine`, `cipolla/cipolle`, `pera/pere` all still link). It also removes the latent `MIELE`/`PESCE` risk.
+
+### Blind set: the 13 misses
+| Description | Reason (score) | Class | Common on real receipts? |
+|---|---|---|---|
+| `BANANE CHIQUITA` | `UnexplainedWord` (0.625) | brand | yes, very (Chiquita, Dole, Del Monte on bananas and pineapples) |
+| `ANANAS EXTRA SWEET` | `BelowThreshold` (0.50) | marketing/variety word (`sweet`) | fairly |
+| `ANANAS COSTA RICA` | `BelowThreshold` (0.50) | origin not in the list | fairly (origin is often printed on produce) |
+| `KIWI VERDE NZ` | `UnexplainedWord` (0.70) | origin not in the list (`nz`) | fairly |
+| `LIM VERDELLI SICILIA` | `BelowThreshold` (0.375) | 3-letter abbreviation | yes |
+| `POM DATTERINI` | `BelowThreshold` (0.4583) | 3-letter abbreviation (and a long name) | yes, very: `POM` is the usual cut of `POMODORI` |
+| `POM SAN MARZANO` | `UnexplainedWord` (0.625) | 3-letter abbreviation | yes, very |
+| `POM CILIEGINI GRAPPOLO` | `UnexplainedWord` (0.60) | 3-letter abbreviation | yes, very |
+| `POM ROMA` | `BelowThreshold` (0.4583) | 3-letter abbreviation | yes, very |
+| `LATTUGA ROMANA` | `FirstWordMissing` (0.9167) | first word | yes (`Insalata` is rarely printed before `LATTUGA`) |
+| `LATTUGA CAPPUCCIA` | `FirstWordMissing` (0.9167) | first word | yes |
+| `CAVOLFIORE BIANCO` | `BelowThreshold` (0.4375) | other: inflection `bianco`/`bianchi` is Levenshtein 2 | moderate |
+| `AGLIO BIANCO SECCO` | `BelowThreshold` (0.3125) | other: `bianco`/`bianchi`, `secco`/`secchi` are Levenshtein 2 | moderate |
+
+Totals: abbreviation 5, brand or unknown extra word 4 (1 brand, 1 marketing word, 2 origins), first word 2, other (inflection) 2. Long product names are never the only cause; `POM DATTERINI` and `POM ROMA` would also need the abbreviation to count.
+
+What each loosening would reintroduce (same out-of-repo simulation, all fixtures and the four probe batches):
+- **3-letter prefixes (cut on a consonant):** blind 27 → 32/40, no semantically wrong link in any fixture or probe. It does link `CAR` and `CAR BIO` → Carote, `CET BIO` → Cetrioli and `PAT` → Patate, where `CAR` can be carne, carciofi or carta and `PAT` can be patatine. The tuning rows rewritten to `null` by D13 (`PAT COMUNI`, `PES PERCOCHE`, `POM SAN MARZ`, `CIP BIANCHE` …) would have to go back to their real product. A narrower variant (a 3-letter prefix counts only when another, non-harmless token of the line is matched exactly or by a 4+ prefix) would avoid the single-token cases; not measured.
+- **Drop the first-word rule:** blind 27 → 29/40, but reintroduces `PASTA`, `PASTA GIALLA`, `PASTE` → Pesche Pasta Gialla, `MOSCATO` → Uva Italia O Moscato, `CORNETTI` → Fagiolini, `CILIEGINE` → Pomodori Ciliegini, `TONNO` → Pomodori Tondo Rosso, `SECCHIO` → Agli, `ROMANO`, `FRESCO`, `ITALIA`, `RICCIO` and 20 more lone words. Do not do this. If `LATTUGA …` matters, add an explicit rule "a product whose first word is a category (`Insalata`) may be matched from its second word", or rename the catalogue product.
+- **Levenshtein 2 at the word end (for `bianco`/`bianchi`):** blind 27 → 29/40, but reintroduces `FAGIOLI` → Fagiolini (a Review 4 wrong link) and links `CETRIOLINI` → Cetrioli (pickles), `PATATIN` → Patate. Do not do this. A targeted Italian inflection rule (`-co`/`-chi`, `-ca`/`-che`, `-go`/`-ghi`) would not have that side effect; not measured.
+- **Brands and more origins:** adding origins (`costa`, `rica`, `nz`, `spagna`, `francia` …) to `HARMLESS_WORDS` is low risk. A brand list is not harmless: `ANANAS DEL MONTE` is very often canned pineapple, so `del monte` would bring back a Review 4 doubtful link.
+
+### Cross-cutting checks
+- Authorization, API contract (`types.ts` vs Resources), mobile secrets, mass assignment, DB constraints, input validation, empty/error UI states: no change since Review 3; conclusions stand.
+- N+1: the matcher is pure; the commit adds no query.
+- Scope: the fail-safe rules are inside R15's freedom over the algorithm and recorded in D13; no spec change needed.
+- Fixture honesty: D13 removed or flipped to `null` the rows it can no longer link (`BANANE CHIQUITA`, `LATTUGA CAPPUCCIA`, `POM CILIEGINO`, `CIPOLLE ROSSE TROPEA`, `PATATE GIAL` in the tuning set; `LATTUGA ROMANA` in the regression set). So "tuning 37/37 = 100%" measures against the matcher's own reach, and a `null` now means either "must not link" or "accepted miss" (N18). The blind set, which was not edited, is the honest figure.
+
+### Findings (by severity)
+**Blocking:** none for the MVP phase. No AC is broken.
+
+**Should fix**
+- **S4 (essentially closed; one residual class).** The fail-safe rules remove every wrong link found by Reviews 3 and 4, and the fresh batch aimed at the new rules found only `PEPE` → Pere Abate Fetel and `PERLE` → Pere Abate Fetel, both from Levenshtein 1 in the middle of a 4-letter word (`MIELE`/`PESCE` are latent cases of the same thing). Restrict near-spelling to differences at the word end; measured above at zero coverage cost. Add `PEPE`, `PERLE`, `MIELE` (against a one-apple catalogue) as `null` rows. Once that is in, I would consider S4 closed for the MVP, still subject to S2's real descriptions.
+- **S2 (open, release gate).** No live `receipts:extract-smoke` run is recorded in plan §4b. Its real descriptions are also the first real test of D13's coverage (the 67.5 % blind figure comes from synthetic lines).
+- **S3 (open, release gate).** `AppServiceProvider` still sets only `timeout` and no `maxRetries`, with the job `$timeout` at 80 s.
+- **S5 (open, before P14 and production).** `config/database.php` still sets no `timezone` on `pgsql`.
+
+**Nits**
+- N1, N2, N3, N5, N6, N10, N11, N12: open, unchanged. N4 partly closed (as in Review 3). N7 superseded, N8 closed, N9 informational (352 s).
+- **N13 closed.** The guard is gone. 3-letter abbreviations now never count; that is a deliberate, accepted miss (D13), no longer a false block.
+- **N14 closed.** `test_ac70_rejected_best_candidate_never_falls_back_to_a_qualifying_second_best` proves it with all preconditions asserted.
+- **N15 closed.** The `PROCESSING_WORDS` docblock is gone and D12 is corrected.
+- **N16 (new).** Stale names and comments: `test_normalisation_similar_spelling_counts_through_trigram_dice` and `test_normalisation_exact_token_scores_higher_than_prefix_and_trigram` (variable `$dice`) still say trigram Dice, which no longer exists; `ProductMatcherBlindHoldoutTest::BLIND_MIN_COVERAGE` says "Set to 0.0 on purpose" but is 0.67.
+- **N17 (new).** No test asserts `MatchReason::UnexplainedWord` or `MatchReason::FirstWordMissing`; the tests check only `null` or "not `Linked`", so a refusal for the wrong reason (for example `BelowThreshold`) would also pass.
+- **N18 (new).** The fixtures use `expected => null` both for "must not link" and for "accepted miss". Give accepted misses their real product and a separate flag (or count them apart), so the zero-wrong test does not fail when a later, correct loosening links them, and so coverage is measured against the human answer.
+- **N19 (new).** Plan D9 repeats the S4 result twice in the same bullet.
+- **N20 (new, coverage).** A harmless word earns 0, so it is only harmless for one-word names: `KIWI BIO` (0.50), `PERE BIO` (0.4583), `SPINACI BIO` (0.4375, the regression miss), `CAROTE BIO ITALIA` (0.50) fall below 0.55. Scoring harmless tokens out of `|D|` (ignoring them in the denominator) would fix this. It would also raise `INSALATA BUSTA ROMANA`-style lines, so check the IV-gamma doubtful cases above before doing it.
+
+### Verdict
+**Ready** for the MVP phase. Every MVP AC is covered by tests that assert the behaviour, and the four backend gates pass on `ce16ff0` (mobile unchanged). S4 is closed apart from the `PEPE`/`PERLE` near-spelling class, which has a measured fix with no coverage cost. S4's remainder, S2, S3 and S5 stay release gates before any real User's receipt is confirmed automatically.
+
+**mvp verified** (2026-12-15, Review 5). The spec status stays `in-progress`.
+
+
 ## Review 4 (2026-12-15), phase `mvp`
 
 Scope: Review 3's finding S4, then a regression pass over the MVP matrix. Branch `feat/002-grocery-receipt-extraction` at `2fd4674`, working tree clean. Since Review 3 (`465e445`) there is one commit. It changes `ProductMatcher` (`PROCESSING_WORDS`, `processingWords()`, a guard after the lead check), adds `MatchReason::ProcessedGood`, adds 18 negative rows to `descriptions.php` (now 71 rows), adds the new `holdout.php` (57 rows), adds 3 calibration tests and 1 unit test, and updates plan D9, D12 and §12.3. Routes, controllers, Resources, migrations, config, `AppServiceProvider`, `mobile/` and dependencies are unchanged (`git diff 465e445..HEAD --name-only`). Nothing else uses `MatchReason::`, so the new case cannot break a `match`.

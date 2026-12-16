@@ -130,6 +130,12 @@ return [
     ['description' => 'CIP BIANCHE', 'unit' => null, 'expected' => null],
     // Rule 2: the first word of the product name (Insalata) is not in the description.
     ['description' => 'LATTUGA CAPPUCCIA', 'unit' => null, 'expected' => null],
+    // S4 remainder (Review 5): a one-letter difference in the middle of a short word must not link (this is "must not
+    // link", not an accepted miss): near-spelling is allowed only at the end of the word.
+    ['description' => 'PEPE', 'unit' => null, 'expected' => null],
+    ['description' => 'PERLE', 'unit' => null, 'expected' => null],
+    ['description' => 'MIELE', 'unit' => null, 'expected' => null],
+    ['description' => 'PESCE', 'unit' => null, 'expected' => null],
     // Rule 1: "gial" is not in "Patate Comuni Lunghe"; "tropea" is an origin but not in the harmless list.
     ['description' => 'PATATE GIAL', 'unit' => null, 'expected' => null],
     ['description' => 'CIPOLLE ROSSE TROPEA', 'unit' => null, 'expected' => null],

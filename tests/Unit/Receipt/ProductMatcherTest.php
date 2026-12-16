@@ -362,6 +362,49 @@ class ProductMatcherTest extends TestCase
         $this->assertSame(36, $matcher->match('FINOCCHIO', null, $candidates)->catalogProductId);
         $this->assertSame(35, $matcher->match('CIPOLLA ROSSA', null, $candidates)->catalogProductId);
         $this->assertSame(30, $matcher->match('FAGIOLINI', null, $candidates)->catalogProductId);
+        $this->assertSame(10, $matcher->match('PESCHE PERCOCHE', null, $candidates)->catalogProductId);
+    }
+
+    /**
+     * S4 remainder (Review 5, D13): the one-letter difference is allowed only at the end of the word (Italian
+     * singular/plural and gender endings). A difference in the middle links a different product. Each description is
+     * tried against a single candidate, so no tie between two products can hide the wrong link.
+     */
+    public function test_ac70_near_spelling_only_at_the_end_of_the_word(): void
+    {
+        $matcher = $this->matcher(0.55, 0.1);
+
+        $cases = [
+            'PEPE against Pere Abate Fetel' => ['PEPE', $this->candidate(3, 'Pere Abate Fetel')],
+            'PERLE against Pere Abate Fetel' => ['PERLE', $this->candidate(3, 'Pere Abate Fetel')],
+            'MIELE against Mele Golden Delicious' => ['MIELE', $this->candidate(7, 'Mele Golden Delicious')],
+            'PESCE against Pesche Percoche' => ['PESCE', $this->candidate(10, 'Pesche Percoche')],
+        ];
+
+        foreach ($cases as $label => [$description, $candidate]) {
+            $outcome = $matcher->match($description, null, [$candidate]);
+
+            $this->assertNull($outcome->catalogProductId, $label.' (score '.$outcome->bestScore.')');
+            $this->assertNotSame(MatchReason::Linked, $outcome->reason, $label);
+        }
+    }
+
+    public function test_ac70_unexplained_word_is_refused_with_its_own_reason(): void
+    {
+        $outcome = $this->matcher(0.55, 0.1)->match('CAROTE GRATTUGIATE', null, [$this->candidate(31, 'Carote')]);
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertGreaterThanOrEqual(0.55, $outcome->bestScore, 'precondition: threshold met, so only rule 1 refuses');
+        $this->assertSame(MatchReason::UnexplainedWord, $outcome->reason);
+    }
+
+    public function test_ac70_missing_first_word_is_refused_with_its_own_reason(): void
+    {
+        $outcome = $this->matcher(0.55, 0.1)->match('LATTUGA ROMANA', null, [$this->candidate(16, 'Insalata Lattuga Romana')]);
+
+        $this->assertNull($outcome->catalogProductId);
+        $this->assertGreaterThanOrEqual(0.55, $outcome->bestScore, 'precondition: threshold met, so only rule 2 refuses');
+        $this->assertSame(MatchReason::FirstWordMissing, $outcome->reason);
     }
 
     /**
@@ -528,7 +571,7 @@ class ProductMatcherTest extends TestCase
         $this->assertNull($short->catalogProductId);
     }
 
-    public function test_normalisation_similar_spelling_counts_through_trigram_dice(): void
+    public function test_normalisation_similar_spelling_counts_as_one_letter_of_difference(): void
     {
         $candidates = [$this->candidate(1, 'Banane'), $this->candidate(2, 'Ananas')];
 
@@ -536,16 +579,16 @@ class ProductMatcherTest extends TestCase
         $this->assertSame(1, $this->matcher()->match('BANANE', null, [$this->candidate(1, 'Banana')])->catalogProductId);
     }
 
-    public function test_normalisation_exact_token_scores_higher_than_prefix_and_trigram(): void
+    public function test_normalisation_exact_token_scores_higher_than_prefix_and_near_spelling(): void
     {
         $exact = $this->matcher(0.01)->match('INSALATA', null, [$this->candidate(1, 'Insalata')]);
         $prefix = $this->matcher(0.01)->match('INSAL', null, [$this->candidate(1, 'Insalata')]);
-        $dice = $this->matcher(0.01)->match('INSALATE', null, [$this->candidate(1, 'Insalata')]);
+        $nearSpelling = $this->matcher(0.01)->match('INSALATE', null, [$this->candidate(1, 'Insalata')]);
 
         $this->assertEqualsWithDelta(1.0, $exact->bestScore, 0.0001);
         $this->assertGreaterThan($prefix->bestScore, $exact->bestScore);
-        $this->assertGreaterThan(0.0, $dice->bestScore);
-        $this->assertLessThan($exact->bestScore, $dice->bestScore);
+        $this->assertGreaterThan(0.0, $nearSpelling->bestScore);
+        $this->assertLessThan($exact->bestScore, $nearSpelling->bestScore);
     }
 
     #[DataProvider('invalidConfig')]
